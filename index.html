@@ -242,41 +242,9 @@ summary .ico{width:16px; text-align:center; color:var(--accent); font-size:12px}
     </div>
   </details>
 
-  <!-- Live input source -->
-  <details class="group" open id="grpLive">
-    <summary><span class="ico">🎙</span>Input source (live)<span class="chev">▶</span></summary>
-    <div class="body">
-      <label class="fld" for="liveSource">Live input source</label>
-      <select id="liveSource"></select>
-      <div class="btnGrid">
-        <button id="refreshDevs">↻ Refresh devices</button>
-        <button id="captureGuideBtn">? Capture guide</button>
-        <button id="startCap" class="primary">Start capture</button>
-        <button id="pauseCap">Pause</button>
-        <button id="resumeCap">Resume</button>
-        <button id="stopCap" class="danger">Stop capture</button>
-        <button id="clearLive" class="wide danger">Clear live session</button>
-      </div>
-      <div class="statusLine" id="capStatus">No capture running.</div>
-      <div class="hint">To transcribe sound playing on this computer, choose <b>Computer audio</b> — in the share dialog pick “Entire screen” and tick <b>“Also share system audio”</b> (Windows/ChromeOS). On macOS Chrome cannot capture system audio: use <b>Browser tab</b> capture for tab sound, or a virtual audio device (BlackHole) — see the capture guide.</div>
-    </div>
-  </details>
-
-  <!-- Playback media -->
-  <details class="group" id="grpMedia">
-    <summary><span class="ico">🎬</span>Media file (playback)<span class="chev">▶</span></summary>
-    <div class="body">
-      <div class="dropZone" id="dropZone"><span class="big">⬆</span>Drop a video/audio file here<br>or click to browse</div>
-      <input type="file" id="mediaFile" accept="video/*,audio/*,.mkv,.avi,.flac,.ogg,.m4a" style="display:none">
-      <div id="mediaTag" class="fileTag" style="display:none"><span>🎞</span><span class="nm"></span><button class="x" id="clearMedia" title="Clear media">✕</button></div>
-      <div class="statusLine" id="mediaStatus"></div>
-      <div class="hint">Video: MP4, WebM, MOV (browser-decodable). Audio: MP3, WAV, M4A, AAC, FLAC, OGG. AVI/MKV usually cannot be decoded by browsers — convert to MP4 first.</div>
-    </div>
-  </details>
-
   <!-- Engines -->
   <details class="group" open id="grpEngines">
-    <summary><span class="ico">⚙</span>ASR &amp; MT engines<span class="chev">▶</span></summary>
+    <summary><span class="ico">①</span>ASR &amp; MT engines — initialize first<span class="chev">▶</span></summary>
     <div class="body">
       <label class="fld" for="asrEngine">ASR engine (speech recognition)</label>
       <select id="asrEngine">
@@ -346,9 +314,41 @@ summary .ico{width:16px; text-align:center; color:var(--accent); font-size:12px}
     </div>
   </details>
 
+  <!-- Live input source -->
+  <details class="group" open id="grpLive">
+    <summary><span class="ico">②</span>Input source (live) — start capture<span class="chev">▶</span></summary>
+    <div class="body">
+      <label class="fld" for="liveSource">Live input source</label>
+      <select id="liveSource"></select>
+      <div class="btnGrid">
+        <button id="refreshDevs">↻ Refresh devices</button>
+        <button id="captureGuideBtn">? Capture guide</button>
+        <button id="startCap" class="primary">Start capture</button>
+        <button id="pauseCap">Pause</button>
+        <button id="resumeCap">Resume</button>
+        <button id="stopCap" class="danger">Stop capture</button>
+        <button id="clearLive" class="wide danger">Clear live session</button>
+      </div>
+      <div class="statusLine" id="capStatus">No capture running.</div>
+      <div class="hint">To transcribe sound playing on this computer, choose <b>Computer audio</b> — in the share dialog pick “Entire screen” and tick <b>“Also share system audio”</b> (Windows/ChromeOS). On macOS Chrome cannot capture system audio: use <b>Browser tab</b> capture for tab sound, or a virtual audio device (BlackHole) — see the capture guide.</div>
+    </div>
+  </details>
+
+  <!-- Playback media -->
+  <details class="group" id="grpMedia">
+    <summary><span class="ico">②</span>Media file (playback) — upload<span class="chev">▶</span></summary>
+    <div class="body">
+      <div class="dropZone" id="dropZone"><span class="big">⬆</span>Drop a video/audio file here<br>or click to browse</div>
+      <input type="file" id="mediaFile" accept="video/*,audio/*,.mkv,.avi,.flac,.ogg,.m4a" style="display:none">
+      <div id="mediaTag" class="fileTag" style="display:none"><span>🎞</span><span class="nm"></span><button class="x" id="clearMedia" title="Clear media">✕</button></div>
+      <div class="statusLine" id="mediaStatus"></div>
+      <div class="hint">Video: MP4, WebM, MOV (browser-decodable). Audio: MP3, WAV, M4A, AAC, FLAC, OGG. AVI/MKV usually cannot be decoded by browsers — convert to MP4 first.</div>
+    </div>
+  </details>
+
   <!-- Processing -->
   <details class="group" open id="grpProc">
-    <summary><span class="ico">▶</span>Processing<span class="chev">▶</span></summary>
+    <summary><span class="ico">③</span>Processing — start ASR + MT<span class="chev">▶</span></summary>
     <div class="body">
       <div class="btnGrid">
         <button id="startProc" class="primary wide">Start ASR + MT processing</button>
