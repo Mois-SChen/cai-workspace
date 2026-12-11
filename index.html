@@ -1322,7 +1322,11 @@ function newCode(){ const r=crypto.getRandomValues(new Uint32Array(6)); let c=''
 const fmtCode=c=>c.slice(0,4)+'-'+c.slice(4);
 function normCode(v){ const c=String(v||'').toUpperCase().replace(/[^A-Z0-9]/g,'').replace(/O/g,'0').replace(/[IL]/g,'1');
   return c.length===7 && [...c].every(ch=>CODE_ABC.includes(ch)) && codeCheck(c.slice(0,6))===c[6] ? c : null; }
-function rsSetCode(code){
+/* Every code used in this browser is remembered, so a forgetful participant gets the same code back
+   here instead of a new one, and the researcher can merge codes that one browser used. */
+const codesHere=()=>{ try{ return JSON.parse(localStorage.getItem('cai-codes-here')||'[]'); }catch(e){ return []; } };
+function rsSetCode(code, how){
+  const h=codesHere(); if (!h.some(x=>x.code===code)){ h.push({code, firstUsed:new Date().toISOString(), how:how||'entered'}); localStorage.setItem('cai-codes-here',JSON.stringify(h)); }
   RS.consent.code=code; localStorage.setItem(RS_KEY,JSON.stringify(RS.consent));
   RS.active=true; logEvent('participant-code-entered'); E.modalBack.classList.remove('on'); rsRefresh(); usageRender();
 }
@@ -1357,7 +1361,7 @@ function rsNewCodeDialog(){
    '<div style="display:flex; justify-content:flex-end; margin-top:10px"><button id="rsCodeOk" class="primary">Continue / 继续</button></div>');
   $('#rsCopy').onclick=()=>navigator.clipboard&&navigator.clipboard.writeText(fmtCode(code));
   $('#rsSave').onclick=()=>downloadBlob(new Blob(['CAI Workspace participant code / 参与者编号: '+fmtCode(code)+'\r\n'],{type:'text/plain'}),'cai-participant-code.txt');
-  $('#rsCodeOk').onclick=()=>{ if (normCode($('#rsCodeIn').value)!==code){ $('#rsCodeErr').textContent='That does not match the code above. / 与上面的编号不一致。'; return; } rsSetCode(code); };
+  $('#rsCodeOk').onclick=()=>{ if (normCode($('#rsCodeIn').value)!==code){ $('#rsCodeErr').textContent='That does not match the code above. / 与上面的编号不一致。'; return; } rsSetCode(code, RS.newCodeReason||'issued at consent'); RS.newCodeReason=null; };
 }
 function rsCodeDialog(){
   openModal('Enter your participant code / 输入参与者编号',
@@ -1369,7 +1373,20 @@ function rsCodeDialog(){
   const ok=()=>{ const c=normCode($('#rsCodeIn').value);
     if (!c){ $('#rsCodeErr').textContent='This is not a valid code — please check for typos. / 编号无效，请检查是否输错。'; return; } rsSetCode(c); };
   $('#rsCodeOk').onclick=ok; $('#rsCodeIn').onkeydown=e=>{ if (e.key==='Enter') ok(); };
-  $('#rsLost').onclick=rsNewCodeDialog;
+  $('#rsLost').onclick=()=>{
+    const h=codesHere();
+    if (h.length){   // forgot it, but this browser knows it: show it again instead of issuing a new one
+      const last=h[h.length-1].code;
+      $('#rsCodeErr').innerHTML='<span style="color:var(--text)">The code used on this computer is <b style="font-family:ui-monospace,Menlo,monospace; font-size:16px">'+fmtCode(last)+'</b> — please write it down and type it above. 本机使用过的编号是 <b>'+fmtCode(last)+'</b>，请记下并在上方输入。</span>';
+      return;
+    }
+    if (!$('#rsLost').dataset.armed){   // new device and no code: warn once before splitting the data
+      $('#rsLost').dataset.armed='1'; $('#rsLost').textContent='Confirm: get a new code / 确认获取新编号';
+      $('#rsCodeErr').textContent='If you already have a code from another device, please find it instead: a new code splits your data into two people. 如果您在别的设备上已有编号，请找回它；新编号会让您的数据被当成两个人。';
+      return;
+    }
+    RS.newCodeReason='new code on a device without a code (participant had none or lost it)'; rsNewCodeDialog();
+  };
   $('#rsSkip').onclick=()=>{ RS.active=false; logEvent('participant-code-skipped'); E.modalBack.classList.remove('on'); rsRefresh(); };
   setTimeout(()=>$('#rsCodeIn')&&$('#rsCodeIn').focus(),50);
 }
@@ -1399,7 +1416,7 @@ async function rsExport(){
   const c=RS.consent;
   const manifest={ tool:'CAI Workspace', page:location.origin+location.pathname, exportedAt:new Date().toISOString(),
     participant:rsPid(), participantCode:c.code||null, codeSource: linkPid()?'personal link':(c.code?'random code given at consent, re-entered at each visit':'none (browser ID only)'),
-    browserId:c.anonId,
+    browserId:c.anonId, codesUsedInThisBrowser:codesHere(),
     realTimeAssistedUseHours:+(usageSec/3600).toFixed(2),
     consent:{ version:c.version, agreedAt:c.agreedAt, audio:false },
     device:{ browser:navigator.userAgent, platform:navigator.userAgentData?navigator.userAgentData.platform:navigator.platform,
