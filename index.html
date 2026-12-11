@@ -1678,7 +1678,7 @@ async function sherpaInit(onProgress){
   const config={featConfig:{sampleRate:SR16,featureDim:80},
     modelConfig:{...empty,tokens:'./tokens.txt',numThreads:1,provider:'cpu',debug:0,modelType:'',modelingUnit:'cjkchar',bpeVocab:''},
     decodingMethod:'greedy_search',maxActivePaths:4,enableEndpoint:1,
-    rule1MinTrailingSilence:2.4,rule2MinTrailingSilence:0.8,rule3MinUtteranceLength:20,
+    rule1MinTrailingSilence:2.4,rule2MinTrailingSilence:0.8,rule3MinUtteranceLength:12,
     hotwordsFile:'',hotwordsScore:1.5,ctcFstDecoderConfig:{graph:'',maxActive:3000},ruleFsts:'',ruleFars:''};
   try{ SH.rec=createOnlineRecognizer(M,config); }
   catch(e){ diag('Custom speech-model settings rejected ('+friendly(e)+'); using the model defaults','err'); SH.rec=createOnlineRecognizer(M); }
@@ -1911,11 +1911,28 @@ async function applyGlossary(mt, terms){
   }
   return mt;
 }
+/* The in-browser bilingual models hear Chinese and English in one stream, so each
+   sentence is translated in the direction of the language actually spoken.
+   A sentence in the target language is translated back into the source language
+   (glossary substitution applies only in the configured direction). */
+function sentenceLang(text){
+  if (!isSherpa()) return S.srcLang;
+  const langs=[S.srcLang,S.tgtLang];
+  if (!(langs.includes('zh') && langs.includes('en'))) return S.srcLang;
+  const cjk=(text.match(/[\u3400-\u9fff]/g)||[]).length, words=(text.match(/[A-Za-z]+/g)||[]).length;
+  return cjk>=words ? 'zh' : 'en';
+}
+async function translateText(text){
+  const src=sentenceLang(text);
+  if (src===S.srcLang){
+    const terms=matchTerms(text,S.srcLang);
+    return applyGlossary(await mtTranslate(text,S.srcLang,S.tgtLang,terms), terms);
+  }
+  return mtTranslate(text,src,S.srcLang,[]);
+}
 async function translateSeg(seg){
   try{
-    const terms=matchTerms(seg.srcText,S.srcLang);
-    let mt=await mtTranslate(seg.srcText,S.srcLang,S.tgtLang,terms);
-    mt=await applyGlossary(mt,terms);
+    const mt=await translateText(seg.srcText);
     seg.mtText=mt;
     if (seg.timeline==='live-session'){ seg.tMT=liveT(); renderSeg(seg,{revealNew:true,mtOnly:true}); }
   }catch(err){
@@ -1935,7 +1952,7 @@ async function initEngines(){
   try{
     // --- MT (on-device translator must be created inside this click) ---
     if (S.mtEngine==='chrome-mt'){
-      try{ await chromeMtInit(S.srcLang,S.tgtLang); }
+      try{ await chromeMtInit(S.srcLang,S.tgtLang); if (isSherpa()) await chromeMtInit(S.tgtLang,S.srcLang).catch(e=>diag('Reverse-direction translator unavailable: '+friendly(e),'err')); }
       catch(e){
         diag('Chrome built-in translator unavailable ('+friendly(e)+') — switching MT to Google Translate (free)','err');
         S.mtEngine='google'; E.mtEngine.value='google'; updateEngineKeyUI();
@@ -2215,8 +2232,7 @@ async function processMedia(){
         const seg=newSegment({timeline:'media', status:'final', srcText:p.text, tStart:p.t0, tEnd:p.t1});
         prog(5+((i+0.5+0.5*(done++/pieces.length))/chunks.length)*93,'Translating segment '+(i+1)+' / '+chunks.length+' …');
         try{
-          const terms=matchTerms(p.text,S.srcLang);
-          seg.mtText=await applyGlossary(await mtTranslate(p.text,S.srcLang,S.tgtLang,terms), terms);
+          seg.mtText=await translateText(p.text);
         }catch(e){ seg.mtText=''; diag('MT failed on a sentence of segment '+(i+1)+': '+friendly(e),'err'); }
         renderSeg(seg);
         seg.tNumDetect=seg.numbers.length?seg.tEnd:null;
