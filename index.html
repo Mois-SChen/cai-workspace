@@ -2268,6 +2268,39 @@ function sherpaFinish(){
   }
   SH.rec.reset(SH.stream);
 }
+/* Playback mode with a streaming model: run the whole file through the recognizer exactly as live
+   mode does (same sentence ends, same soft cuts), on the media clock. Every interim text is kept
+   with the media time it appeared, so the display can replay it the way it would look live. */
+async function sherpaPlaybackPass(pcm, onSentence, onProgress){
+  const st=SH.rec.createStream(), CH=1600;          // 0.1 s chunks, like the live audio feed
+  let cur=null, lastBeat=performance.now();
+  const finish=(t)=>{ const c=cur; cur=null; SH.rec.reset(st);
+    if (c && c.text){ c.tFinal=t; return onSentence(c); } };
+  try{
+    for (let off=0; off<pcm.length; off+=CH){
+      if (mediaAbort) throw {aborted:true};
+      const chunk=pcm.subarray(off,Math.min(pcm.length,off+CH)), t=(off+chunk.length)/SR16;
+      st.acceptWaveform(SR16,chunk);
+      while (SH.rec.isReady(st)) SH.rec.decode(st);
+      const txt=sherpaTidy(SH.rec.getResult(st).text);
+      if (txt){
+        if (!cur) cur={t0:Math.max(0,t-chunk.length/SR16), text:'', lastChange:t, partials:[]};
+        if (txt!==cur.text){ cur.text=txt; cur.t1=t; cur.lastChange=t; cur.partials.push({t:round3(t),text:txt}); }
+      }
+      const softCut=cur && cur.text && (t-cur.t0)>SOFT_CUT_AFTER_S && (t-cur.lastChange)>SOFT_CUT_PAUSE_MS/1000;
+      if (softCut || SH.rec.isEndpoint(st)) await finish(t);
+      if (performance.now()-lastBeat>120){ lastBeat=performance.now(); onProgress(off/pcm.length); await new Promise(r=>setTimeout(r,0)); }
+    }
+    // end of file: flush the last words (the live "stop" does the same)
+    st.acceptWaveform(SR16,new Float32Array(Math.round(SR16*0.66)));
+    if (typeof st.inputFinished==='function') st.inputFinished();
+    while (SH.rec.isReady(st)) SH.rec.decode(st);
+    const txt=sherpaTidy(SH.rec.getResult(st).text), tEnd=pcm.length/SR16;
+    if (txt){ if (!cur) cur={t0:Math.max(0,tEnd-1), partials:[]};
+      if (txt!==cur.text){ cur.text=txt; cur.t1=tEnd; cur.partials.push({t:round3(tEnd),text:txt}); } }
+    await finish(tEnd);
+  } finally { if (typeof st.free==='function') st.free(); }
+}
 // Playback mode: transcribe one speech segment with a fresh stream.
 async function sherpaTranscribe(audio){
   if (!SH.rec) throw new Error('In-browser speech model is not loaded — press “Initialize engines”.');
@@ -2729,6 +2762,9 @@ async function processMedia(){
       buildWavePeaks(pcm);
       diag('Audio decoded: '+fmtT(pcm.length/SR16)+' of usable audio');
     }
+    if (isSherpa() && SH.rec && typeof SH.rec.isEndpoint==='function'){
+      await playbackStreamingPass(pcm);
+    } else {
     prog(5,'Detecting speech segments…');
     const chunks=segmentPCM(pcm);
     diag('Speech detection: '+chunks.length+' segments found');
@@ -2783,6 +2819,7 @@ async function processMedia(){
         seg._dispState='hidden'; seg._chipsAdded=false;
       }
     }
+    }
     if (!S.segments.length) throw new Error('Nothing could be transcribed from this file. Try a clearer recording or a larger Whisper model.');
     S.media.processed=true;
     diag('Processing complete: '+S.segments.length+' segment rows ready');
@@ -2798,6 +2835,59 @@ async function processMedia(){
   refreshChips(); refreshControls();
 }
 
+/* Streaming playback: one row per sentence, as in live mode. While the sentence is spoken the
+   interim text grows and (with the on-device translator) a draft translation follows it; at the
+   sentence end the final text and translation replace them. Times are media times. */
+async function playbackStreamingPass(pcm){
+  const dur=pcm.length/SR16, draftOK=S.mtEngine==='chrome-mt';
+  let n=0;
+  prog(5,'Recognizing speech (streaming, as in live mode)…');
+  await sherpaPlaybackPass(pcm, async c=>{
+    const text=cleanASR(c.text); if (!text) return;
+    const seg=newSegment({timeline:'media', status:'final', srcText:text, tStart:c.t0, tEnd:c.t1||c.tFinal});
+    const pb={ partials:c.partials, drafts:[], tFinal:c.tFinal, tMt:c.tFinal, finalSrc:text, finalMt:'' };
+    if (draftOK){                         // drafts at most every 0.7 s of speech, like the live draft rate
+      let lastT=-9;
+      for (const p of c.partials){
+        if (p.t-lastT<0.7) continue; lastT=p.t;
+        const t0=performance.now();
+        try{ const mt=await translateText(p.text); if (mt) pb.drafts.push({t:round3(p.t+(performance.now()-t0)/1000), text:mt}); }catch(e){}
+      }
+    }
+    const t0=performance.now();
+    try{ pb.finalMt=await translateText(text); }catch(e){ diag('MT failed on a sentence: '+friendly(e),'err'); }
+    pb.tMt=round3(c.tFinal+(performance.now()-t0)/1000);
+    seg.mtText=pb.finalMt; seg.pb=pb; seg.partials=c.partials.slice(0,80); seg.tFinal=pb.tFinal; seg.tMT=pb.tMt;
+    renderSeg(seg);
+    seg.tNumDetect=seg.numbers.length?pb.tFinal:null; seg.tTermDetect=seg.terms.length?pb.tFinal:null;
+    seg.row.classList.remove('recent','partial'); seg.row.classList.add('future');
+    seg._dispState='hidden'; seg._chipsAdded=false; n++;
+  }, f=>prog(5+f*93,'Recognizing '+fmtT(f*dur)+' / '+fmtT(dur)+' — '+n+' sentence(s)…'));
+  diag('Streaming recognition: '+n+' sentence(s)');
+}
+function updatePbSeg(seg,effT){
+  const pb=seg.pb, firstT=pb.partials.length?pb.partials[0].t:pb.tFinal;
+  if (effT<firstT){ if (seg._dispState!=='hidden'){ seg.row.classList.add('future'); seg._dispState='hidden'; } return; }
+  let state, src=pb.finalSrc, mt='', draft='', fin=false;
+  if (effT>=pb.tMt){ state='full'; fin=true; mt=pb.finalMt; }
+  else if (effT>=pb.tFinal){ state='final'; fin=true; }
+  else {
+    let i=0; while (i+1<pb.partials.length && pb.partials[i+1].t<=effT) i++;
+    let j=-1; while (j+1<pb.drafts.length && pb.drafts[j+1].t<=effT) j++;
+    state='p'+i+'d'+j; src=pb.partials[i].text; if (j>=0) draft=pb.drafts[j].text;
+  }
+  if (fin && !mt){ let j=-1; while (j+1<pb.drafts.length && pb.drafts[j+1].t<=effT) j++; if (j>=0) draft=pb.drafts[j].text; state+=j; }
+  if (state===seg._dispState) return;
+  const wasHidden=seg._dispState==='hidden'||seg._dispState==null;
+  seg._dispState=state; seg.row.classList.remove('future');
+  // show this moment's text without changing the stored (final) sentence used by exports
+  const keep={status:seg.status, srcText:seg.srcText, mtText:seg.mtText, mtDraft:seg.mtDraft};
+  seg.status=fin?'final':'partial'; seg.srcText=src; seg.mtText=mt; seg.mtDraft=draft;
+  renderSeg(seg);
+  Object.assign(seg,keep);
+  if (fin) addSupportChips(seg);
+  markRecent(seg.row); if (wasHidden || fin) autoScroll();
+}
 /* ---------- timeline-synchronized display ----------
    Fixed subtitle delay D: every display time shifts D seconds later.
    effT = currentMediaTime − D compared against undelayed reveal times,
@@ -2842,6 +2932,7 @@ function tickCell(cell,seg,fnT,effT,isSrc){
 }
 function updateSegDisplay(seg,effT){
   if (!seg.row||seg.tStart==null||seg.tEnd==null) return;
+  if (seg.pb) return updatePbSeg(seg,effT);
   const dur=Math.max(0.2,seg.tEnd-seg.tStart);
   const sp=mtSpread(dur);
   const first=firstRevealT(seg,dur);
