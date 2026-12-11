@@ -112,9 +112,17 @@ summary .ico{width:16px; text-align:center; color:var(--accent); font-size:12px}
 #banner b{display:block; margin-bottom:2px}
 
 /* ---------- Source area ---------- */
-#sourceArea{flex:0 0 auto; margin:10px 14px 0; border:1px solid var(--edge); border-radius:var(--radius); background:var(--panel); position:relative; overflow:hidden; height:200px; transition:height .2s}
-#sourceArea.video-mode{height:min(315px,34vh)}
-#sourceArea.compact{height:96px}
+#sourceArea{flex:0 0 auto; margin:10px 14px 0; border:1px solid var(--edge); border-radius:var(--radius); background:var(--panel); position:relative; overflow:hidden; height:38px; transition:height .2s}
+#sourceArea.video-mode{height:min(260px,28vh)}
+/* Audio-only sources and the idle hint take one slim bar: screen space belongs to Numbers & Terms and the text panels. */
+#sourceArea.compact{height:38px}
+#sourceArea.slim{height:38px}
+#sourceArea.wave{height:76px}
+#sourceArea.compact #srcPlaceholder{flex-direction:row; justify-content:flex-start; padding:0 44px 0 14px; font-size:12px; gap:8px}
+#sourceArea.compact #srcPlaceholder .big{font-size:15px}
+#sourceArea.compact #placeholderTxt{overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+#sourceArea.slim #audioBox,#sourceArea.wave #audioBox{padding:8px 44px 6px 14px; gap:5px}
+#sourceArea.slim #fsMini,#sourceArea.compact #fsMini{top:6px}
 #player{width:100%; height:100%; display:none; background:#000; object-fit:contain}
 #liveVideo{width:100%; height:100%; display:none; background:#000; object-fit:contain}
 #audioBox{display:none; height:100%; flex-direction:column; padding:10px 14px 8px; gap:6px}
@@ -140,13 +148,14 @@ summary .ico{width:16px; text-align:center; color:var(--accent); font-size:12px}
 #mediaCtl button{font-size:11px; padding:3px 9px; background:rgba(10,14,24,.85)}
 
 /* ---------- Support strip ---------- */
-#supportStrip{flex:0 0 auto; margin:8px 14px 0; border:1px solid var(--edge); border-radius:var(--radius); background:var(--panel); padding:7px 12px; display:flex; align-items:center; gap:10px; min-height:44px}
+#supportStrip{flex:0 1 auto; margin:8px 14px 0; border:1px solid var(--edge); border-radius:var(--radius); background:var(--panel); padding:8px 12px; display:flex; align-items:flex-start; gap:10px; min-height:44px; max-height:26vh}
+#supportStrip .ttl{padding-top:5px}
 #supportStrip .ttl{flex:0 0 auto; font-size:11px; font-weight:700; color:var(--dim); letter-spacing:.05em; text-transform:uppercase}
-#supportChips{display:flex; gap:6px; overflow-x:auto; flex:1; padding:2px 0; scrollbar-width:thin}
-#supportChips::-webkit-scrollbar{height:5px}
+#supportChips{display:flex; flex-wrap:wrap; align-content:flex-start; gap:6px; overflow-y:auto; overflow-x:hidden; flex:1; max-height:calc(26vh - 18px); padding:2px 0; scrollbar-width:thin}
+#supportChips::-webkit-scrollbar{width:6px}
 #supportChips::-webkit-scrollbar-thumb{background:var(--edge2); border-radius:3px}
 #supportChips .empty{color:var(--faint); font-size:12px}
-.sChip{flex:0 0 auto; font-size:12.5px; padding:4px 10px; border-radius:8px; cursor:pointer; border:1px solid; white-space:nowrap}
+.sChip{flex:0 0 auto; font-size:calc(var(--font-panel) * .8); padding:4px 10px; border-radius:8px; cursor:pointer; border:1px solid; white-space:nowrap}
 .sChip.num{background:var(--numbg); border-color:rgba(77,163,255,.45); color:#bcd9ff}
 .sChip.term{background:var(--termbg); border-color:rgba(255,194,71,.45); color:#ffe1a8}
 .sChip:hover{filter:brightness(1.25)}
@@ -190,7 +199,7 @@ summary .ico{width:16px; text-align:center; color:var(--accent); font-size:12px}
 /* ---------- Fullscreen layout: sidebar + toolbar hidden, source on top,
      Numbers & Terms strip and ASR/MT panels fill the rest ---------- */
 #stage:fullscreen #topbar{display:none}
-#stage:fullscreen #sourceArea{height:12vh; margin-top:10px}
+#stage:fullscreen #sourceArea{margin-top:10px}
 #stage:fullscreen #sourceArea.video-mode,#stage:fullscreen #sourceArea.fs-video{height:33vh}
 #stage:fullscreen #segScroll{font-size:calc(var(--font-panel) * 1.15)}
 #stage:fullscreen #fsMini{font-size:12px; padding:5px 12px}
@@ -659,6 +668,7 @@ const NUM_PATTERNS = [
   // spelled-out English numbers ("twenty-five thousand", "three million")
   new RegExp('\\b'+EN_NUMWORD+'(?:[-\\s]'+EN_NUMWORD+')*\\b','gi'),
   // Chinese numerals: 2+ chars, or single numeral followed by a unit
+  /[零一二两三四五六七八九十百千万亿]+点[零一二三四五六七八九]+(?:万亿|亿|万)?/g,   // 一点五亿, 三点五
   /[零一二两三四五六七八九十百千万亿]{2,}(?:点[零一二三四五六七八九]+)?/g,
   /[一二两三四五六七八九十](?=[年月日号亿万千百倍元块吨米克斤秒时点成])/g
 ];
@@ -946,8 +956,8 @@ function addSupportChips(seg){
     el.className='sChip '+cls; el.textContent=txt; if(title) el.title=title;
     el.onclick=()=>{ if(seg.row){ seg.row.scrollIntoView({block:'center',behavior:'smooth'}); flashRow(seg.row); } };
     E.supportChips.appendChild(el);
-    while (E.supportChips.children.length>60) E.supportChips.removeChild(E.supportChips.firstChild);
-    E.supportChips.scrollLeft=E.supportChips.scrollWidth;
+    while (E.supportChips.children.length>150) E.supportChips.removeChild(E.supportChips.firstChild);
+    E.supportChips.scrollTop=E.supportChips.scrollHeight;
   };
   seg.numbers.forEach(n=>{ const c=convertNumber(n); mk('num', c ? n+' = '+c : n, 'Number detected in ASR'); });
   seg.terms.forEach(t=>mk('term',t.src+' ⇄ '+t.tgt,'Terminology pair ('+t.pairSrc+' ⇄ '+t.pairTgt+')'));
@@ -1292,7 +1302,7 @@ function updateSourceArea(){
   E.player.style.display='none'; E.liveVideo.style.display='none';
   E.audioBox.classList.remove('on'); E.scopeCanvas.classList.remove('on'); E.waveCanvas.classList.remove('on');
   E.capBadge.className=''; E.mediaCtl.classList.remove('on');
-  A.classList.remove('video-mode','compact','fs-video');
+  A.classList.remove('video-mode','compact','fs-video','slim','wave');
   E.srcPlaceholder.classList.add('off');
   if (S.mode==='live'){
     if (!S.cap.active){
@@ -1305,7 +1315,7 @@ function updateSourceArea(){
       E.capBadge.className='on '+(hasA?'good':'bad');
       E.capBadgeTxt.textContent=hasA?'Audio is being captured':'No audio captured — reshare and tick “Also share tab audio”';
     } else {
-      E.audioBox.classList.add('on'); E.scopeCanvas.classList.add('on');
+      E.audioBox.classList.add('on'); A.classList.add('slim');   // level meter only; no oscilloscope
       E.audioSrcName.textContent=S.cap.label;
     }
   } else {
@@ -1317,7 +1327,7 @@ function updateSourceArea(){
       E.player.style.display='block'; A.classList.add('video-mode');
       E.mediaCtl.classList.add('on');
     } else {
-      E.audioBox.classList.add('on'); E.waveCanvas.classList.add('on');
+      E.audioBox.classList.add('on'); E.waveCanvas.classList.add('on'); A.classList.add('wave');
       E.audioSrcName.textContent=S.media.file.name;
       E.mediaCtl.classList.add('on');
     }
