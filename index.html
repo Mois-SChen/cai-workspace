@@ -280,6 +280,8 @@ summary .ico{width:16px; text-align:center; color:var(--accent); font-size:12px}
     <div class="body">
       <label class="fld" for="asrEngine">ASR engine (speech recognition)</label>
       <select id="asrEngine">
+        <option value="sherpa-stream">免 key · 浏览器内流式识别 中英双语（Zipformer）— all sources + files, free, recommended</option>
+        <option value="sherpa-stream-yue">免 key · 浏览器内流式识别 中/粤/英（Paraformer）— all sources + files, free</option>
         <option value="webspeech">Browser Speech (Web Speech API) — live mic, free</option>
         <option value="whisper">Whisper (in-browser, local) — all sources + files, free</option>
         <option value="openai-asr">OpenAI Whisper API — API key</option>
@@ -305,6 +307,7 @@ summary .ico{width:16px; text-align:center; color:var(--accent); font-size:12px}
       </div>
       <label class="fld" for="mtEngine">MT engine (machine translation)</label>
       <select id="mtEngine">
+        <option value="chrome-mt">免 key · Chrome/Edge 内置翻译（本机运行）— free, recommended</option>
         <option value="google">Google Translate (free)</option>
         <option value="mymemory">MyMemory (free)</option>
         <option value="hunyuan-lite">腾讯混元 Lite — FREE model (one-time free API key)</option>
@@ -505,7 +508,7 @@ const langBy = c => LANGS.find(l=>l.code===c);
 const S = {
   mode: 'live',                       // 'live' | 'playback'
   srcLang: 'en', tgtLang: 'zh',
-  asrEngine: 'webspeech', mtEngine: 'google', whisperModel: 'base',
+  asrEngine: 'sherpa-stream', mtEngine: 'chrome-mt', whisperModel: 'base',
   ready: { asr:false, mt:false },
   initializing: false,
 
@@ -973,7 +976,8 @@ function exportMeta(){
     tool:'CAI Workspace', version:'1.0', exportedAt:new Date().toISOString(),
     operatingMode:S.mode,
     sourceLanguage:langBy(S.srcLang).name, targetLanguage:langBy(S.tgtLang).name,
-    asrEngine: S.asrEngine==='whisper' ? 'Whisper (in-browser, model: '+S.whisperModel+')'
+    asrEngine: isSherpa() ? SHERPA_MODELS[S.asrEngine].name
+             : S.asrEngine==='whisper' ? 'Whisper (in-browser, model: '+S.whisperModel+')'
              : S.asrEngine==='webspeech' ? 'Web Speech API'
              : (ASR_PROVIDERS[S.asrEngine] ? ASR_PROVIDERS[S.asrEngine].name : S.asrEngine),
     mtEngine: MT_PROVIDERS[S.mtEngine] ? MT_PROVIDERS[S.mtEngine].name : S.mtEngine,
@@ -1247,7 +1251,9 @@ async function startCapture(){
         const data=ev.inputBuffer.getChannelData(0);
         let sum=0; for(let i=0;i<data.length;i+=8) sum+=data[i]*data[i];
         if (Math.sqrt(sum/(data.length/8))>0.008) cap.lastVoice=performance.now();
-        if (S.processing && (S.asrEngine==='whisper' || isCloudASR()))
+        if (S.processing && isSherpa())
+          sherpaPush(needRs?downsampleTo16k(data,ctx.sampleRate):data.slice());
+        else if (S.processing && (S.asrEngine==='whisper' || isCloudASR()))
           liveSeg.push(needRs?downsampleTo16k(data,ctx.sampleRate):data.slice(), liveT());
       };
     }
@@ -1623,9 +1629,146 @@ function stopWebSpeech(){ if (rec){ try{rec.onend=null; rec.onresult=null; rec.s
     curPartial=null; } }
 
 /* =====================================================================
+   FREE IN-BROWSER STREAMING ASR (sherpa-onnx WebAssembly, no key, no server)
+   The runtime + model are the official sherpa-onnx streaming builds, hosted as
+   Hugging Face Spaces under Mois-S. They download once, then the browser caches
+   them; audio never leaves the computer.
+   ===================================================================== */
+const SHERPA_MODELS={
+  'sherpa-stream':     {name:'In-browser streaming ASR, Chinese + English (Zipformer)', space:'Mois-S/web-assembly-asr-sherpa-onnx-zh-en', type:'transducer', mb:200},
+  'sherpa-stream-yue': {name:'In-browser streaming ASR, Chinese/Cantonese/English (Paraformer)', space:'Mois-S/web-assembly-asr-sherpa-onnx-zh-cantonese-en-paraformer', type:'paraformer', mb:240}
+};
+const SH={ loaded:null, rec:null, stream:null, seg:null };
+function sherpaLoadScript(url){
+  return fetch(url).then(r=>{ if(!r.ok) throw new Error('HTTP '+r.status+' for '+url.split('/').pop()); return r.text(); })
+    .then(t=>new Promise((res,rej)=>{
+      const el=document.createElement('script');
+      el.src=URL.createObjectURL(new Blob([t],{type:'text/javascript'}));
+      el.onload=res; el.onerror=()=>rej(new Error('could not run '+url.split('/').pop()));
+      document.head.appendChild(el);
+    }));
+}
+async function sherpaInit(onProgress){
+  const m=SHERPA_MODELS[S.asrEngine];
+  if (SH.loaded===S.asrEngine && SH.rec) return;
+  if (SH.loaded) throw new Error('Another in-browser speech model is already loaded. Reload the page to switch models.');
+  const base='https://huggingface.co/spaces/'+m.space+'/resolve/main/';
+  try{ await sherpaLoadScript(base+'sherpa-onnx-asr.js'); }
+  catch(e){ throw new Error('Could not download the in-browser speech model from Hugging Face ('+friendly(e)+')'); }
+  await new Promise((resolve,reject)=>{
+    window.Module={
+      locateFile:p=>base+p,
+      setStatus:t=>{ const g=t&&t.match(/\((\d+(?:\.\d+)?)\/(\d+(?:\.\d+)?)\)/); if(g&&onProgress) onProgress(+g[1]/+g[2]*100); },
+      print:()=>{}, printErr:t=>console.warn('[sherpa]',t),
+      onAbort:w=>reject(new Error('speech runtime aborted: '+w)),
+      onRuntimeInitialized:resolve
+    };
+    sherpaLoadScript(base+'sherpa-onnx-wasm-main-asr.js').catch(reject);
+  });
+  SH.loaded=S.asrEngine;
+  const M=window.Module, empty={transducer:{encoder:'',decoder:'',joiner:''},paraformer:{encoder:'',decoder:''},zipformer2Ctc:{model:''},nemoCtc:{model:''},toneCtc:{model:''}};
+  if (m.type==='paraformer') empty.paraformer={encoder:'./encoder.onnx',decoder:'./decoder.onnx'};
+  else empty.transducer={encoder:'./encoder.onnx',decoder:'./decoder.onnx',joiner:'./joiner.onnx'};
+  // A sentence ends after 0.8 s of silence (the stock demo waits 1.2 s).
+  const config={featConfig:{sampleRate:SR16,featureDim:80},
+    modelConfig:{...empty,tokens:'./tokens.txt',numThreads:1,provider:'cpu',debug:0,modelType:'',modelingUnit:'cjkchar',bpeVocab:''},
+    decodingMethod:'greedy_search',maxActivePaths:4,enableEndpoint:1,
+    rule1MinTrailingSilence:2.4,rule2MinTrailingSilence:0.8,rule3MinUtteranceLength:20,
+    hotwordsFile:'',hotwordsScore:1.5,ctcFstDecoderConfig:{graph:'',maxActive:3000},ruleFsts:'',ruleFars:''};
+  try{ SH.rec=createOnlineRecognizer(M,config); }
+  catch(e){ diag('Custom speech-model settings rejected ('+friendly(e)+'); using the model defaults','err'); SH.rec=createOnlineRecognizer(M); }
+  SH.stream=SH.rec.createStream();
+  diag('In-browser speech model ready: '+m.name);
+}
+// Some models write English in capitals ("GOOD MORNING"); make it readable.
+function sherpaTidy(t){
+  t=(t||'').trim();
+  const letters=t.replace(/[^A-Za-z]/g,'');
+  if (letters.length>3 && letters===letters.toUpperCase())
+    t=t.toLowerCase().replace(/(^|[.!?]\s+)([a-z])/g,(x,a,b)=>a+b.toUpperCase()).replace(/\bi\b/g,'I');
+  return t;
+}
+function sherpaReset(){ if (SH.rec && SH.stream) SH.rec.reset(SH.stream); SH.seg=null; }
+function sherpaFinal(seg){
+  const txt=cleanASR(seg.srcText);
+  if (!txt){ if (seg.row) seg.row.remove(); S.segments=S.segments.filter(x=>x!==seg); return; }
+  seg.srcText=txt; seg.status='final';
+  seg.tEnd=seg.lastPartialT||liveT(); seg.tFinal=liveT();
+  if (seg.tFirstPartial==null) seg.tFirstPartial=seg.tFinal;
+  S.latWindow.push(Math.max(0,seg.tFinal-seg.tEnd));
+  renderSeg(seg,{revealNew:true});
+  translateSeg(seg);
+}
+// Live mode: feed 16 kHz audio; text appears while speaking, a row is finalized at each sentence end.
+function sherpaPush(chunk){
+  if (!SH.rec) return;
+  SH.stream.acceptWaveform(SR16,chunk);
+  while (SH.rec.isReady(SH.stream)) SH.rec.decode(SH.stream);
+  const txt=sherpaTidy(SH.rec.getResult(SH.stream).text);
+  if (txt){
+    if (!SH.seg){ SH.seg=newSegment({tStart:Math.max(0,liveT()-chunk.length/SR16)}); SH.seg.tFirstPartial=liveT(); }
+    if (txt!==SH.seg.srcText){
+      SH.seg.srcText=txt; SH.seg.lastPartialT=liveT();
+      if (SH.seg.partials.length<80) SH.seg.partials.push({t:round3(liveT()),text:txt});
+      renderSeg(SH.seg);
+    }
+  }
+  if (SH.rec.isEndpoint(SH.stream)){
+    const seg=SH.seg; SH.rec.reset(SH.stream); SH.seg=null;
+    if (seg) sherpaFinal(seg);
+  }
+}
+// Stopping: flush the last words and finalize the open row.
+function sherpaFinish(){
+  if (!SH.rec) return;
+  if (SH.seg){
+    SH.stream.acceptWaveform(SR16,new Float32Array(Math.round(SR16*0.66)));
+    while (SH.rec.isReady(SH.stream)) SH.rec.decode(SH.stream);
+    const txt=sherpaTidy(SH.rec.getResult(SH.stream).text); if (txt) SH.seg.srcText=txt;
+    const seg=SH.seg; SH.seg=null; sherpaFinal(seg);
+  }
+  SH.rec.reset(SH.stream);
+}
+// Playback mode: transcribe one speech segment with a fresh stream.
+async function sherpaTranscribe(audio){
+  if (!SH.rec) throw new Error('In-browser speech model is not loaded — press “Initialize engines”.');
+  const st=SH.rec.createStream();
+  try{
+    st.acceptWaveform(SR16,audio);
+    st.acceptWaveform(SR16,new Float32Array(Math.round(SR16*0.66)));
+    if (typeof st.inputFinished==='function') st.inputFinished();
+    while (SH.rec.isReady(st)) SH.rec.decode(st);
+    const text=sherpaTidy(SH.rec.getResult(st).text);
+    await new Promise(r=>setTimeout(r,0));   // let the page repaint between segments
+    return { text, chunks:null };
+  } finally { if (typeof st.free==='function') st.free(); }
+}
+
+/* ---------- Chrome / Edge built-in translator (on-device, no key) ---------- */
+const CMT={};   // 'en-zh' -> Translator
+async function chromeMtInit(src,tgt){
+  if (!('Translator' in self)) throw new Error('this browser has no built-in Translator API');
+  const key=src+'-'+tgt;
+  if (CMT[key]) return CMT[key];
+  const pair={sourceLanguage:src,targetLanguage:tgt};
+  const av=await Translator.availability(pair);
+  if (av==='unavailable') throw new Error('the built-in translator does not support '+src+'→'+tgt);
+  CMT[key]=await Translator.create({...pair, monitor(m){ m.addEventListener('downloadprogress',e=>{
+    const p=e.loaded<=1?e.loaded*100:e.loaded/(e.total||1)*100;
+    setStatus(E.initStatus,'Downloading the built-in translator language pack: '+Math.round(p)+'%','busy'); }); }});
+  diag('Chrome built-in translator ready: '+src+'→'+tgt);
+  return CMT[key];
+}
+async function chromeTranslate(text,src,tgt){
+  const tr=CMT[src+'-'+tgt] || await chromeMtInit(src,tgt);
+  return String(await tr.translate(text)).trim();
+}
+
+/* =====================================================================
    ENGINE CATALOGS — bring-your-own-key providers (OpenAI-compatible APIs)
    ===================================================================== */
 const MT_PROVIDERS={
+  'chrome-mt':{name:'Chrome built-in translator (on-device)'},
   google:{name:'Google Translate (free endpoint)'},
   mymemory:{name:'MyMemory (free)'},
   'hunyuan-lite':{name:'腾讯混元 Lite (hunyuan-lite, free model)', base:'https://api.hunyuan.cloud.tencent.com/v1', model:'hunyuan-lite'},
@@ -1643,7 +1786,8 @@ const ASR_PROVIDERS={
   'custom-asr':{name:'Custom OpenAI-compatible ASR', base:'', model:'whisper-1', verbose:false}
 };
 const isCloudASR=()=>!!ASR_PROVIDERS[S.asrEngine];
-const isLlmMT=()=>S.mtEngine!=='google' && S.mtEngine!=='mymemory';
+const isLlmMT=()=>!['google','mymemory','chrome-mt'].includes(S.mtEngine);
+const isSherpa=()=>!!SHERPA_MODELS[S.asrEngine];
 
 /* key/model/base-URL config, stored only in this browser */
 const KEYS=(()=>{ try{ return JSON.parse(localStorage.getItem('cai_engine_cfg')||'{}'); }catch(e){ return {}; } })();
@@ -1693,7 +1837,7 @@ async function cloudTranscribe(audio){
   return { text:((j&&j.text)||'').trim(), chunks };
 }
 /* unified ASR dispatch for the playback pipeline */
-function asrTranscribe(audio){ return isCloudASR()? cloudTranscribe(audio) : whisperTranscribe(audio); }
+function asrTranscribe(audio){ return isSherpa()? sherpaTranscribe(audio) : isCloudASR()? cloudTranscribe(audio) : whisperTranscribe(audio); }
 
 /* ---------- LLM-based MT (chat completions, glossary injected into prompt) ---------- */
 async function llmTranslate(text, srcCode, tgtCode, terms){
@@ -1722,6 +1866,7 @@ async function llmTranslate(text, srcCode, tgtCode, terms){
    ===================================================================== */
 async function mtTranslate(text, srcCode, tgtCode, terms){
   const s=langBy(srcCode), t=langBy(tgtCode);
+  if (S.mtEngine==='chrome-mt') return chromeTranslate(text, srcCode, tgtCode);
   if (isLlmMT()) return llmTranslate(text, srcCode, tgtCode, terms);
   if (S.mtEngine==='google'){
     const r=await fetch('https://translate.googleapis.com/translate_a/single?client=gtx&sl='+s.g+'&tl='+t.g+'&dt=t&q='+encodeURIComponent(text));
@@ -1774,8 +1919,22 @@ async function initEngines(){
   hideBanner();
   diag('Initializing engines: ASR='+S.asrEngine+(S.asrEngine==='whisper'?' ('+S.whisperModel+')':'')+', MT='+S.mtEngine+', '+S.srcLang+'→'+S.tgtLang);
   try{
+    // --- MT (on-device translator must be created inside this click) ---
+    if (S.mtEngine==='chrome-mt'){
+      try{ await chromeMtInit(S.srcLang,S.tgtLang); }
+      catch(e){
+        diag('Chrome built-in translator unavailable ('+friendly(e)+') — switching MT to Google Translate (free)','err');
+        S.mtEngine='google'; E.mtEngine.value='google'; updateEngineKeyUI();
+        showBanner('MT switched to Google Translate','The on-device Chrome/Edge translator is not available in this browser ('+friendly(e)+'). It needs desktop Chrome 138+ or a recent Edge. Using the free Google endpoint instead.','warn');
+      }
+    }
     // --- ASR ---
-    if (S.asrEngine==='webspeech'){
+    if (isSherpa()){
+      setStatus(E.initStatus,'Loading the in-browser speech model (first time downloads ~'+SHERPA_MODELS[S.asrEngine].mb+' MB, then cached)…','busy');
+      await sherpaInit(p=>setStatus(E.initStatus,'Downloading in-browser speech model: '+Math.round(p)+'%','busy'));
+      S.ready.asr=true;
+      setStatus(E.initStatus,'In-browser speech model ready — initializing MT…','busy');
+    } else if (S.asrEngine==='webspeech'){
       const ok=!!(window.SpeechRecognition||window.webkitSpeechRecognition);
       if (!ok) throw new Error('This browser does not support the Web Speech API. Use Chrome or Edge, or switch the ASR engine to Whisper (in-browser).');
       setStatus(E.initStatus,'Web Speech API available ✓ — initializing MT…','busy');
@@ -1807,7 +1966,8 @@ async function initEngines(){
     await mtTranslate(sample, S.srcLang, S.tgtLang);
     S.ready.mt=true;
     diag('MT engine ok ('+S.mtEngine+')');
-    const asrName= S.asrEngine==='whisper' ? 'Whisper '+S.whisperModel+' (in-browser)'
+    const asrName= isSherpa() ? SHERPA_MODELS[S.asrEngine].name
+                 : S.asrEngine==='whisper' ? 'Whisper '+S.whisperModel+' (in-browser)'
                  : S.asrEngine==='webspeech' ? 'Web Speech API' : ASR_PROVIDERS[S.asrEngine].name;
     const mtName= MT_PROVIDERS[S.mtEngine].name;
     setStatus(E.initStatus,'Engines ready ✓  ASR: '+asrName+' · MT: '+mtName,'ok');
@@ -1836,7 +1996,7 @@ function startLiveProcessing(){
   if (!(S.ready.asr&&S.ready.mt)){ setStatus(E.procStatus,'Initialize the engines first.','err'); return; }
   if (!S.cap.active){ setStatus(E.procStatus,'Start capture first.','err'); return; }
   S.processing=true;
-  liveSeg.reset();
+  liveSeg.reset(); sherpaReset();
   if (S.asrEngine==='webspeech'){
     if (S.cap.kind!=='mic')
       showBanner('Heads-up','Web Speech transcribes the default microphone only. Your tab/screen audio will NOT be transcribed by it — switch ASR to Whisper (in-browser) to transcribe captured tab/system audio.','warn');
@@ -1849,7 +2009,7 @@ function startLiveProcessing(){
 function stopLiveProcessing(silent){
   if (S.mode!=='live'||!S.processing) return;
   S.processing=false;
-  stopWebSpeech();
+  stopWebSpeech(); sherpaFinish();
   wq.queue.forEach(j=>{                       // drop queued live segments cleanly
     const seg=S.segments.find(s=>s.id===j.seg.id);
     if (seg && seg.status==='processing'){ if(seg.row) seg.row.remove(); S.segments=S.segments.filter(x=>x!==seg); }
