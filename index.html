@@ -1656,14 +1656,19 @@ async function sherpaInit(onProgress){
   try{ await sherpaLoadScript(base+'sherpa-onnx-asr.js'); }
   catch(e){ throw new Error('Could not download the in-browser speech model from Hugging Face ('+friendly(e)+')'); }
   await new Promise((resolve,reject)=>{
+    // Fail clearly if the model download stops making progress for 90 s.
+    let last=Date.now(), lastPct=-1;
+    const watchdog=setInterval(()=>{ if (Date.now()-last>90000){ clearInterval(watchdog);
+      reject(new Error('the speech-model download stalled at '+Math.round(Math.max(0,lastPct))+'% (no progress for 90 s). Check the connection to huggingface.co and press “Initialize engines” again; finished parts are not cached, so a reload may be needed')); } },5000);
     window.Module={
       locateFile:p=>base+p,
-      setStatus:t=>{ const g=t&&t.match(/\((\d+(?:\.\d+)?)\/(\d+(?:\.\d+)?)\)/); if(g&&onProgress) onProgress(+g[1]/+g[2]*100); },
+      setStatus:t=>{ const g=t&&t.match(/\((\d+(?:\.\d+)?)\/(\d+(?:\.\d+)?)\)/);
+        if(g){ const pct=+g[1]/+g[2]*100; if(pct!==lastPct){ lastPct=pct; last=Date.now(); } if(onProgress) onProgress(pct); } },
       print:()=>{}, printErr:t=>console.warn('[sherpa]',t),
-      onAbort:w=>reject(new Error('speech runtime aborted: '+w)),
-      onRuntimeInitialized:resolve
+      onAbort:w=>{ clearInterval(watchdog); reject(new Error('speech runtime aborted: '+w)); },
+      onRuntimeInitialized:()=>{ clearInterval(watchdog); resolve(); }
     };
-    sherpaLoadScript(base+'sherpa-onnx-wasm-main-asr.js').catch(reject);
+    sherpaLoadScript(base+'sherpa-onnx-wasm-main-asr.js').catch(e=>{ clearInterval(watchdog); reject(e); });
   });
   SH.loaded=S.asrEngine;
   const M=window.Module, empty={transducer:{encoder:'',decoder:'',joiner:''},paraformer:{encoder:'',decoder:''},zipformer2Ctc:{model:''},nemoCtc:{model:''},toneCtc:{model:''}};
@@ -1746,16 +1751,25 @@ async function sherpaTranscribe(audio){
 
 /* ---------- Chrome / Edge built-in translator (on-device, no key) ---------- */
 const CMT={};   // 'en-zh' -> Translator
+// Some Chromium-based browsers expose the Translator API but never answer; don't hang on them.
+function withTimeout(promise,ms,what){
+  return Promise.race([promise,new Promise((_,rej)=>setTimeout(()=>rej(new Error(what+' did not respond within '+Math.round(ms/1000)+' s')),ms))]);
+}
 async function chromeMtInit(src,tgt){
   if (!('Translator' in self)) throw new Error('this browser has no built-in Translator API');
   const key=src+'-'+tgt;
   if (CMT[key]) return CMT[key];
+  setStatus(E.initStatus,'Preparing the built-in translator…','busy');
   const pair={sourceLanguage:src,targetLanguage:tgt};
-  const av=await Translator.availability(pair);
+  const av=await withTimeout(Translator.availability(pair),8000,'the built-in translator');
   if (av==='unavailable') throw new Error('the built-in translator does not support '+src+'→'+tgt);
-  CMT[key]=await Translator.create({...pair, monitor(m){ m.addEventListener('downloadprogress',e=>{
+  // A first-time language-pack download can take a while; allow longer once it reports progress.
+  let progressed=false;
+  const create=Translator.create({...pair, monitor(m){ m.addEventListener('downloadprogress',e=>{
+    progressed=true;
     const p=e.loaded<=1?e.loaded*100:e.loaded/(e.total||1)*100;
     setStatus(E.initStatus,'Downloading the built-in translator language pack: '+Math.round(p)+'%','busy'); }); }});
+  CMT[key]=await withTimeout(create,20000,'the built-in translator').catch(e=>{ if(progressed) return create; throw e; });
   diag('Chrome built-in translator ready: '+src+'→'+tgt);
   return CMT[key];
 }
