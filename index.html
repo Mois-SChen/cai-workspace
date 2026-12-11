@@ -332,6 +332,8 @@ button.danger{background:rgba(255,90,90,.16); border-color:rgba(255,90,90,.5)}
     <div class="body">
       <label class="fld" for="liveSource">Live input source</label>
       <select id="liveSource"></select>
+      <label class="fld" for="srcInfo" style="margin-top:8px">What are you playing? Link or name (optional) / 正在播放的源语：链接或材料名（可选）</label>
+      <input id="srcInfo" class="rsIn" maxlength="300" placeholder="https://… or 材料名称">
       <div class="btnGrid">
         <button id="refreshDevs">↻ Refresh devices</button>
         <button id="captureGuideBtn">? Capture guide</button>
@@ -522,6 +524,8 @@ button.danger{background:rgba(255,90,90,.16); border-color:rgba(255,90,90,.5)}
    ===================================================================== */
 
 /* ---------------- Utilities ---------------- */
+/* Bump on every change that can affect collected data; it is stored with every record. */
+const APP_VERSION='2.0.0 (2026-12-11)';
 const $ = s => document.querySelector(s);
 const $$ = s => Array.from(document.querySelectorAll(s));
 const esc = t => String(t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
@@ -582,7 +586,7 @@ const E = {};
  'termDrop','termFile','termTag','clearTerms','termStatus','sampleTerms',
  'startProc','stopProc','restartProc','procStatus','procProgWrap','procProgBar','procProgTxt',
  'dispMode','incrMode','hlToggle','autoScrollToggle','fontSize','fontVal','delaySlider','delayVal','delayHint',
- 'clearOutput','newSession','exportJson','exportCsv','sessionStatus','rsJoin','rsExport','usageBar','usageTxt','usageHint','signupBtn','rsWithdraw','rsStatus','helpBtn','diagLog','copyDiag',
+ 'srcInfo','clearOutput','newSession','exportJson','exportCsv','sessionStatus','rsJoin','rsExport','usageBar','usageTxt','usageHint','signupBtn','rsWithdraw','rsStatus','helpBtn','diagLog','copyDiag',
  'modalBack','modal','modalTitle','modalBody','modalClose'
 ].forEach(id => E[id] = document.getElementById(id));
 
@@ -1126,7 +1130,8 @@ function inputSourceType(){
 }
 function exportMeta(){
   return {
-    tool:'CAI Workspace', version:'1.0', exportedAt:new Date().toISOString(),
+    tool:'CAI Workspace', version:APP_VERSION, exportedAt:new Date().toISOString(),
+    sourceMaterial: S.sourceInfo ? (/^https?:\/\//i.test(S.sourceInfo) ? {link:S.sourceInfo} : {name:S.sourceInfo}) : null,
     operatingMode:S.mode,
     sourceLanguage:langBy(S.srcLang).name, targetLanguage:langBy(S.tgtLang).name,
     asrEngine: isSherpa() ? SHERPA_MODELS[S.asrEngine].name
@@ -1256,7 +1261,8 @@ async function rsTx(mode,fn){ const db=await rsDB(); return new Promise((res,rej
   const tx=db.transaction('sessions',mode), st=tx.objectStore('sessions'); const out=fn(st);
   tx.oncomplete=()=>res(out&&out.result!==undefined?out.result:undefined); tx.onerror=()=>rej(tx.error); }); }
 async function rsAll(){ try{ return await rsTx('readonly',st=>st.getAll())||[]; }catch(e){ return []; } }
-const rsSettings=()=>{ const m=exportMeta(); return [m.sourceLanguage,m.targetLanguage,m.asrEngine,m.mtEngine].join(' | '); };
+// A change of languages, engines or the declared source material starts a new episode.
+const rsSettings=()=>{ const m=exportMeta(); return [m.sourceLanguage,m.targetLanguage,m.asrEngine,m.mtEngine,S.sourceInfo||''].join(' | '); };
 
 /* ---- episodes ---- */
 function rsEpStats(ep, segs){
@@ -1277,7 +1283,8 @@ async function rsSaveEp(ep){
   if (!rsQualifies(ep,st)) return false;
   const events=S.events.filter(e=>e.wall>=ep.startedIso);
   const rec={ key:ep.id, savedAt:new Date().toISOString(),
-    episode:{ id:ep.id, startedAt:ep.startedIso, captureKind:ep.captureKind, settings:ep.settings, ...st,
+    episode:{ id:ep.id, appVersion:APP_VERSION, startedAt:ep.startedIso, captureKind:ep.captureKind, settings:ep.settings,
+              sourceMaterial: ep.source ? (/^https?:\/\//i.test(ep.source) ? {link:ep.source} : {name:ep.source}) : null, ...st,
               terminology: S.termFileName ? {file:S.termFileName, termCount:S.terms.length, pairs:S.terms.map(t=>[t.src,t.tgt])} : null },
     data:sessionData(segs,events), csv:sessionCSV(segs) };
   try{ await rsTx('readwrite',x=>x.put(rec)); ep.saved=true; return true; }catch(e){ diag('Could not save research data: '+friendly(e),'err'); return false; }
@@ -1297,7 +1304,7 @@ setInterval(()=>{
     if (ep && (S.cap.kind!==ep.captureKind || rsSettings()!==ep.settings)) rsEpClose('source or settings changed');
     if (!RS.ep){ const now=Date.now();
       RS.ep={ id:tsName()+'-'+Math.random().toString(36).slice(2,6), startedAt:now, startedIso:new Date(now-1000).toISOString(),
-              captureKind:S.cap.kind, settings:rsSettings(), activeSec:0, offSec:0 };
+              captureKind:S.cap.kind, settings:rsSettings(), source:S.sourceInfo||'', activeSec:0, offSec:0 };
       logEvent('episode-start',{captureKind:S.cap.kind}); }
     RS.ep.activeSec++; RS.ep.offSec=0;
     if (RS.ep.activeSec%30===0) rsSaveEp(RS.ep).then(ok=>{ if(ok) rsRefresh(); });
@@ -1335,10 +1342,11 @@ function rsConsentDialog(first){
    '<p>This tool is free. It is part of a research project on computer-assisted interpreting; with your consent it collects data about how you use it. 本工具免费使用，它是一项计算机辅助口译研究的一部分；经您同意，会采集您的使用数据。</p>'+
    '<ul style="margin:8px 0 8px 18px; line-height:1.6">'+
    '<li><b>What is collected:</b> only substantial real-time sessions (a source played on this computer or in a browser tab, at least 2 minutes long with at least 1 minute of speech): recognized and translated text, timing and latency, numbers and terms shown, which help you looked at, display settings, browser and screen size. 采集内容：仅限实时播放源语、至少 2 分钟且其中至少 1 分钟有语音的使用：识别和翻译文本、时间与延迟、显示的数字和术语、您查看了哪些提示、显示设置、浏览器和屏幕尺寸。</li>'+
-   '<li><b>Also collected:</b> the terminology list you load (its term pairs). 同时采集：您加载的术语表（词对）。</li>'+
+   '<li><b>Also collected:</b> the terminology list you load (its term pairs) and the source link or name you enter. 同时采集：您加载的术语表（词对）和您填写的源语链接或材料名。</li>'+
    '<li><b>Not collected:</b> audio, microphone use, uploaded media files, name or contact details. 不采集：音频、麦克风输入、上传的音视频文件、姓名和联系方式。</li>'+
    '<li><b>Where it goes:</b> stored on this computer; you send the exported package to the researcher. 数据保存在本机，由您导出数据包发给研究人员。</li>'+
    '<li><b>Your participant code:</b> after you agree you get a short random code. Write it down: you enter it each time you open the tool (on any device) so your sessions belong together; it also links this data to the formal experiment if you sign up. 同意后您会得到一个随机编号，请记下来：每次打开工具（任何设备）都要输入它，您的数据才能归到一起；报名正式实验时也用它关联数据。</li>'+
+   '<li>You must be 18 or older to take part. 参与者须年满 18 周岁。</li>'+
    '<li>Taking part is voluntary. You can still use the tool if you decline, and you can withdraw at any time (this deletes the data saved on this computer). 参与自愿：不同意也可以照常使用；可随时撤回，撤回会删除本机已保存的数据。</li></ul>'+
    '<div style="display:flex; gap:8px; justify-content:flex-end; margin-top:14px; flex-wrap:wrap">'+
    '<button id="rsDecline">'+(RS.consent?'Close / 关闭':'Use without data collection / 不同意，仅使用')+'</button>'+
@@ -1439,6 +1447,7 @@ async function rsWithdraw(){
   logEvent('research-withdraw'); rsRefresh();
   setStatus(E.rsStatus,'Withdrawn. All research data on this computer was deleted; nothing more is collected. / 已撤回，本机数据已全部删除，不再采集。','ok');
 }
+E.srcInfo.onchange=()=>{ S.sourceInfo=E.srcInfo.value.trim(); logEvent('source-material',{value:S.sourceInfo}); };
 E.rsJoin.onclick=()=> RS.consent && !RS.active && !linkPid() ? rsCodeDialog() : rsConsentDialog(false);
 E.signupBtn.onclick=()=>{ window.open(SIGNUP_URL+(SIGNUP_URL.includes('?')?'&':'?')+'id='+encodeURIComponent(rsPid())+'&hours='+(usageSec/3600).toFixed(1),'_blank','noopener'); };
 E.rsExport.onclick=rsExport;
@@ -2922,7 +2931,7 @@ function mainLoop(){
   requestAnimationFrame(mainLoop);
 }
 (function boot(){
-  diag('Tool loaded — build 2026-07-03g');
+  diag('Tool loaded — version '+APP_VERSION);
   populateLangs();
   listDevices(false);
   updateEngineKeyUI();
