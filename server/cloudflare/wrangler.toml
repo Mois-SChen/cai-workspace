@@ -8,4 +8,4 @@ ALLOWED_ORIGINS = "https://mois-schen.github.io,http://127.0.0.1:4180"
 [[d1_databases]]
 binding = "DB"
 database_name = "cai-research"
-database_id = "REPLACE_WITH_YOUR_D1_DATABASE_ID"
+database_id = "e666915a-a96e-42d2-8df6-461fd89a640f"

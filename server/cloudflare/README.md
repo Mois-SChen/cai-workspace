@@ -25,7 +25,7 @@
 Windows PowerShell：
 
 ```powershell
-Invoke-WebRequest -Uri "https://cai-research.<你的子域>.workers.dev/v1/export" `
+Invoke-WebRequest -Uri "https://cai-research.cai-study.workers.dev/v1/export" `
   -Headers @{ Authorization = "Bearer 你的ADMIN_TOKEN" } -OutFile cai-sessions.ndjson
 ```
 

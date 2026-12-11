@@ -1232,7 +1232,7 @@ const RS={ consent:null, db:null, ep:null, active:false };
 try{ RS.consent=JSON.parse(localStorage.getItem(RS_KEY)||'null'); }catch(e){}
 /* ---- One anonymous ID per browser, shared by the usage counter, data collection and sign-up,
    so a person's free-use data and later experiment data can be linked. ---- */
-const UPLOAD_URL='';                       // research data receiver (Cloudflare Worker, see server/cloudflare); empty = keep data on this computer only
+const UPLOAD_URL='https://cai-research.cai-study.workers.dev';                       // research data receiver (Cloudflare Worker, see server/cloudflare); empty = keep data on this computer only
 const STUDY_CONTACT='';                    // researcher contact shown in the consent text (e.g. an e-mail address)
 const DATA_RETENTION='until the end of the research project / 保存至研究项目结束';
 const SIGNUP_URL='';                       // registration form for the formal experiment (set when ready)
