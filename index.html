@@ -1356,20 +1356,32 @@ async function startCapture(){
       const srcNode=ctx.createMediaStreamSource(stream);
       cap.analyser=ctx.createAnalyser(); cap.analyser.fftSize=2048;
       srcNode.connect(cap.analyser);
-      const proc=ctx.createScriptProcessor(4096,1,1); cap.proc=proc;
-      srcNode.connect(proc);
-      const mute=ctx.createGain(); mute.gain.value=0; proc.connect(mute); mute.connect(ctx.destination);
       const needRs = ctx.sampleRate!==SR16;
-      proc.onaudioprocess=ev=>{
+      const down = needRs ? makeDownsampler(ctx.sampleRate) : null;
+      const onAudio=data=>{
         if (cap.paused) return;
-        const data=ev.inputBuffer.getChannelData(0);
         let sum=0; for(let i=0;i<data.length;i+=8) sum+=data[i]*data[i];
         if (Math.sqrt(sum/(data.length/8))>0.008) cap.lastVoice=performance.now();
         if (S.processing && isSherpa())
-          sherpaPush(needRs?downsampleTo16k(data,ctx.sampleRate):data.slice());
+          sherpaPush(down?down(data):data);
         else if (S.processing && (S.asrEngine==='whisper' || isCloudASR()))
-          liveSeg.push(needRs?downsampleTo16k(data,ctx.sampleRate):data.slice(), liveT());
+          liveSeg.push(down?down(data):data, liveT());
       };
+      // AudioWorklet runs on the audio thread and queues every sample, so a busy page never
+      // drops audio (ScriptProcessor silently loses buffers when the page is busy redrawing).
+      let worklet=null;
+      try{
+        await ctx.audioWorklet.addModule(URL.createObjectURL(new Blob([TAP_WORKLET],{type:'text/javascript'})));
+        worklet=new AudioWorkletNode(ctx,'cai-tap');
+        worklet.port.onmessage=ev=>onAudio(ev.data);
+        srcNode.connect(worklet); cap.proc=worklet;
+      }catch(e){
+        diag('AudioWorklet unavailable, using ScriptProcessor: '+(e.message||e));
+        const proc=ctx.createScriptProcessor(4096,1,1); cap.proc=proc;
+        srcNode.connect(proc);
+        const mute=ctx.createGain(); mute.gain.value=0; proc.connect(mute); mute.connect(ctx.destination);
+        proc.onaudioprocess=ev=>onAudio(ev.inputBuffer.getChannelData(0).slice());
+      }
     }
     if (kind==='display' || kind==='sysaudio'){
       const vt=stream.getVideoTracks()[0];
@@ -1464,6 +1476,23 @@ function drawScope(buf){
     x===0?g.moveTo(x,y):g.lineTo(x,y);
   }
   g.stroke();
+}
+const TAP_WORKLET=`class Tap extends AudioWorkletProcessor{
+  constructor(){ super(); this.buf=new Float32Array(2048); this.n=0; }
+  process(inputs){ const ch=inputs[0]&&inputs[0][0]; if(!ch) return true;
+    for (let i=0;i<ch.length;i++){ this.buf[this.n++]=ch[i]; if(this.n===this.buf.length){ this.port.postMessage(this.buf); this.buf=new Float32Array(2048); this.n=0; } }
+    return true; } }
+registerProcessor('cai-tap',Tap);`;
+// Streaming box-filter downsampler (averages each output sample's window, keeps the remainder between chunks).
+function makeDownsampler(fromRate){
+  const ratio=fromRate/SR16; let carry=new Float32Array(0);
+  return input=>{
+    const data=new Float32Array(carry.length+input.length); data.set(carry); data.set(input,carry.length);
+    const n=Math.floor(data.length/ratio), out=new Float32Array(n);
+    for (let i=0;i<n;i++){ const a=Math.floor(i*ratio), b=Math.min(data.length,Math.floor((i+1)*ratio));
+      let sum=0; for (let j=a;j<b;j++) sum+=data[j]; out[i]=sum/Math.max(1,b-a); }
+    carry=data.slice(Math.floor(n*ratio)); return out;
+  };
 }
 function downsampleTo16k(data, fromRate){
   const ratio=fromRate/SR16, n=Math.floor(data.length/ratio), out=new Float32Array(n);
@@ -1792,7 +1821,7 @@ async function sherpaInit(onProgress){
   const config={featConfig:{sampleRate:SR16,featureDim:80},
     modelConfig:{...empty,tokens:'./tokens.txt',numThreads:1,provider:'cpu',debug:0,modelType:'',modelingUnit:'cjkchar',bpeVocab:''},
     decodingMethod:'greedy_search',maxActivePaths:4,enableEndpoint:1,
-    rule1MinTrailingSilence:2.4,rule2MinTrailingSilence:0.8,rule3MinUtteranceLength:12,
+    rule1MinTrailingSilence:2.4,rule2MinTrailingSilence:0.8,rule3MinUtteranceLength:20,
     hotwordsFile:'',hotwordsScore:1.5,ctcFstDecoderConfig:{graph:'',maxActive:3000},ruleFsts:'',ruleFars:''};
   try{ SH.rec=createOnlineRecognizer(M,config); }
   catch(e){ diag('Custom speech-model settings rejected ('+friendly(e)+'); using the model defaults','err'); SH.rec=createOnlineRecognizer(M); }
