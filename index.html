@@ -169,6 +169,7 @@ summary .ico{width:16px; text-align:center; color:var(--accent); font-size:12px}
 #panelHeads .ph .tag{font-size:9.5px; padding:1px 7px; border-radius:9px; border:1px solid var(--edge2); color:var(--faint); font-weight:600}
 #segScroll{flex:1; overflow-y:auto; overflow-x:hidden; scroll-behavior:smooth; padding:6px 0 14px; font-size:var(--font-panel)}
 #segScroll::-webkit-scrollbar{width:9px}
+.segtext .draft{opacity:.62}
 #segScroll::-webkit-scrollbar-thumb{background:var(--edge2); border-radius:4px}
 #segEmpty{color:var(--faint); text-align:center; padding:40px 20px; font-size:13px; line-height:1.7}
 .segRow{display:grid; grid-template-columns:1fr 1fr; border-bottom:1px solid rgba(38,50,76,.5)}
@@ -896,7 +897,7 @@ function renderSeg(seg, opts){
     // partial: plain in-place text update (minimal jumping), highlight terms/numbers where feasible
     const b = buildSegHTML(seg.srcText, sentenceLang(seg.srcText));
     srcCell.querySelector('.segtext').innerHTML = b.html || '<span style="opacity:.5">…</span>';
-    mtCell.querySelector('.segtext').innerHTML = seg.mtText ? esc(seg.mtText) : '';
+    mtCell.querySelector('.segtext').innerHTML = seg.mtText ? esc(seg.mtText) : (seg.mtDraft ? '<span class="draft">'+esc(seg.mtDraft)+'</span>' : '');
   } else {
     const bs = buildSegHTML(seg.srcText, sentenceLang(seg.srcText));
     seg.numbers=bs.numbers; seg.terms=bs.terms; seg.srcUnits=bs.units;
@@ -908,7 +909,7 @@ function renderSeg(seg, opts){
       seg.mtNumbers=bm.numbers; seg.mtTerms=bm.terms; seg.mtUnits=bm.units;
       mtCell.querySelector('.segtext').innerHTML = bm.html;
     } else {
-      mtCell.querySelector('.segtext').innerHTML = '<span style="opacity:.4">…</span>';
+      mtCell.querySelector('.segtext').innerHTML = seg.mtDraft ? '<span class="draft">'+esc(seg.mtDraft)+'</span>' : '<span style="opacity:.4">…</span>';
     }
   }
   // recency styling
@@ -1857,6 +1858,20 @@ function sherpaFinal(seg){
   renderSeg(seg,{revealNew:true});
   translateSeg(seg);
 }
+const SOFT_CUT_AFTER_S=5, SOFT_CUT_PAUSE_MS=400;
+/* Translate the sentence while it is still being spoken (on-device translator only: it is
+   fast and free). One request at a time; the newest text is translated when it returns. */
+function draftTranslate(seg){
+  if (S.mtEngine!=='chrome-mt' || seg.status==='final') return;
+  if (seg._draftBusy){ seg._draftDirty=true; return; }
+  seg._draftBusy=true; seg._draftDirty=false;
+  translateText(seg.srcText).then(mt=>{
+    if (!seg.mtText && mt){ seg.mtDraft=mt; if (seg.tFirstDraft==null) seg.tFirstDraft=liveT(); if (seg.row) renderSeg(seg); }
+  }).catch(()=>{}).finally(()=>{
+    seg._draftBusy=false;
+    if (seg._draftDirty && seg.status!=='final') draftTranslate(seg);
+  });
+}
 // Live mode: feed 16 kHz audio; text appears while speaking, a row is finalized at each sentence end.
 function sherpaPush(chunk){
   if (!SH.rec) return;
@@ -1866,12 +1881,17 @@ function sherpaPush(chunk){
   if (txt){
     if (!SH.seg){ SH.seg=newSegment({tStart:Math.max(0,liveT()-chunk.length/SR16)}); SH.seg.tFirstPartial=liveT(); }
     if (txt!==SH.seg.srcText){
-      SH.seg.srcText=txt; SH.seg.lastPartialT=liveT();
+      SH.seg.srcText=txt; SH.seg.lastPartialT=liveT(); SH.seg._lastChange=performance.now();
       if (SH.seg.partials.length<80) SH.seg.partials.push({t:round3(liveT()),text:txt});
       renderSeg(SH.seg);
+      draftTranslate(SH.seg);
     }
   }
-  if (SH.rec.isEndpoint(SH.stream)){
+  // Long sentences: cut at the first short pause once the row is long enough,
+  // instead of waiting for the 0.8 s end-of-sentence silence.
+  const softCut = SH.seg && SH.seg.srcText && (liveT()-SH.seg.tStart) > SOFT_CUT_AFTER_S &&
+                  performance.now()-(SH.seg._lastChange||0) > SOFT_CUT_PAUSE_MS;
+  if (softCut || SH.rec.isEndpoint(SH.stream)){
     const seg=SH.seg; SH.rec.reset(SH.stream); SH.seg=null;
     if (seg) sherpaFinal(seg);
   }
@@ -2093,7 +2113,7 @@ async function translateSeg(seg){
   try{
     const mt=await translateText(seg.srcText);
     seg.mtText=mt;
-    if (seg.timeline==='live-session'){ seg.tMT=liveT(); renderSeg(seg,{revealNew:true,mtOnly:true}); }
+    if (seg.timeline==='live-session'){ seg.tMT=liveT(); renderSeg(seg,{revealNew:!seg.mtDraft,mtOnly:true}); }
   }catch(err){
     showBanner('Translation problem','The MT engine could not be reached ('+friendly(err)+'). Check your internet connection or switch MT engine, then press Restart / Reprocess.','warn');
     if (seg.timeline==='live-session') renderSeg(seg);
