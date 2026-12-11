@@ -2,6 +2,10 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
+<!-- Deployment mode: "open" = no research features, nothing collected (public version);
+     "study" = consent, participant code and data collection (the research deployment).
+     A URL can override it for testing: ?mode=study -->
+<meta name="cai-mode" content="open">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>CAI Workspace — Computer-Assisted Interpreting Tool</title>
 <style>
@@ -332,8 +336,8 @@ button.danger{background:rgba(255,90,90,.16); border-color:rgba(255,90,90,.5)}
     <div class="body">
       <label class="fld" for="liveSource">Live input source</label>
       <select id="liveSource"></select>
-      <label class="fld" for="srcInfo" style="margin-top:8px">What are you playing? Link or name (optional) / 正在播放的源语：链接或材料名（可选）</label>
-      <input id="srcInfo" class="rsIn" maxlength="300" placeholder="https://… or 材料名称">
+      <label class="fld studyOnly" for="srcInfo" style="margin-top:8px">What are you playing? Link or name (optional) / 正在播放的源语：链接或材料名（可选）</label>
+      <input id="srcInfo" class="rsIn studyOnly" maxlength="300" placeholder="https://… or 材料名称">
       <div class="btnGrid">
         <button id="refreshDevs">↻ Refresh devices</button>
         <button id="captureGuideBtn">? Capture guide</button>
@@ -1130,7 +1134,7 @@ function inputSourceType(){
 }
 function exportMeta(){
   return {
-    tool:'CAI Workspace', version:APP_VERSION, exportedAt:new Date().toISOString(),
+    tool:'CAI Workspace', version:APP_VERSION, deployment:CAI_MODE, exportedAt:new Date().toISOString(),
     sourceMaterial: S.sourceInfo ? (/^https?:\/\//i.test(S.sourceInfo) ? {link:S.sourceInfo} : {name:S.sourceInfo}) : null,
     operatingMode:S.mode,
     sourceLanguage:langBy(S.srcLang).name, targetLanguage:langBy(S.tgtLang).name,
@@ -1219,6 +1223,9 @@ E.newSession.onclick=()=>{
    ===================================================================== */
 const RS_KEY='cai-research-consent', RS_CONSENT_VERSION='3';
 const RS_URL=new URLSearchParams(location.search);
+const CAI_MODE=(RS_URL.get('mode')||(document.querySelector('meta[name=cai-mode]')||{}).content||'open').toLowerCase();
+const STUDY=CAI_MODE==='study';
+const STUDY_URL='';   // research deployment, linked from the open version as an invitation (set when it exists)
 const RS_MIN_EP_SEC=120, RS_MIN_SPEECH_SEC=60, RS_EP_GRACE_SEC=20;
 const rsLiveSource=()=> S.mode==='live' && S.cap.active && (S.cap.kind==='sysaudio'||S.cap.kind==='display');
 const RS={ consent:null, db:null, ep:null, active:false };
@@ -1248,7 +1255,7 @@ function usageRender(){
                   : 'You have enough experience for the formal experiment; registration opens soon. Your ID: <b>'+esc(rsPid())+'</b>. 您的使用经验已达标，报名即将开放。编号：<b>'+esc(rsPid())+'</b>。')
     : 'Sign-up for the formal experiment opens after '+need+' h of real-time assisted use (computer audio or browser tab). 实时辅助（电脑音频或浏览器标签页）累计 '+need+' 小时后可报名正式实验。';
 }
-addEventListener('pagehide',()=>localStorage.setItem('cai-usage-sec',String(usageSec)));
+addEventListener('pagehide',()=>{ if (STUDY) localStorage.setItem('cai-usage-sec',String(usageSec)); });
 
 function rsDB(){
   if (RS.db) return RS.db;
@@ -1296,6 +1303,7 @@ function rsEpClose(why){
 }
 // Once a second: count usage, open/close episodes, and checkpoint a substantial episode every 30 s.
 setInterval(()=>{
+  if (!STUDY) return;                       // the open version collects and counts nothing
   const live=rsLiveSource() && S.processing && !S.cap.paused;
   if (live){ usageSec++; if (++usageDirty>=10){ localStorage.setItem('cai-usage-sec',String(usageSec)); usageDirty=0; usageRender(); } }
   if (!RS.consent || !RS.active) return;
@@ -1454,11 +1462,19 @@ E.rsExport.onclick=rsExport;
 E.rsWithdraw.onclick=()=>{ E.rsWithdraw.dataset.armed ? (delete E.rsWithdraw.dataset.armed, rsWithdraw())
   : (E.rsWithdraw.dataset.armed='1', E.rsWithdraw.textContent='Click again to delete / 再点一次确认删除', setTimeout(()=>{ delete E.rsWithdraw.dataset.armed; E.rsWithdraw.innerHTML='Withdraw &amp; delete local data / 撤回并删除'; },4000)); };
 RS.declined=!!localStorage.getItem('cai-research-declined');
+if (!STUDY){
+  // Open version: hide every research control; at most an invitation link to the research version.
+  const g=$('#grpResearch');
+  if (STUDY_URL) g.innerHTML='<div class="body" style="padding:10px 12px"><a href="'+STUDY_URL+'" target="_blank" rel="noopener">Want to help our research? Use the research version → / 愿意参与研究？使用研究版 →</a></div>';
+  else g.style.display='none';
+  $$('.studyOnly').forEach(el=>el.style.display='none');
+} else {
 rsRefresh(); usageRender();
 // First visit: consent. Later visits: enter the participant code (a personal ?pid= link skips this).
 if (linkPid() && RS.consent){ RS.active=true; rsRefresh(); }
 else if (!RS.consent && !RS.declined) setTimeout(()=>rsConsentDialog(true),400);
 else if (RS.consent) setTimeout(rsCodeDialog,400);
+}
 
 /* =====================================================================
    MODE SWITCHING + CONTROL STATES
