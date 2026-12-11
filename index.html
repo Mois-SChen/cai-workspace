@@ -1232,6 +1232,9 @@ const RS={ consent:null, db:null, ep:null, active:false };
 try{ RS.consent=JSON.parse(localStorage.getItem(RS_KEY)||'null'); }catch(e){}
 /* ---- One anonymous ID per browser, shared by the usage counter, data collection and sign-up,
    so a person's free-use data and later experiment data can be linked. ---- */
+const UPLOAD_URL='';                       // research data receiver (Cloudflare Worker, see server/cloudflare); empty = keep data on this computer only
+const STUDY_CONTACT='';                    // researcher contact shown in the consent text (e.g. an e-mail address)
+const DATA_RETENTION='until the end of the research project / 保存至研究项目结束';
 const SIGNUP_URL='';                       // registration form for the formal experiment (set when ready)
 const SIGNUP_HOURS=parseFloat(RS_URL.get('hours'))||2;   // experience needed before sign-up opens
 function anonId(){ let id=localStorage.getItem('cai-anon-id');
@@ -1289,13 +1292,39 @@ async function rsSaveEp(ep){
   const segs=S.segments.filter(s=>s._ep===ep.id), st=rsEpStats(ep,segs);
   if (!rsQualifies(ep,st)) return false;
   const events=S.events.filter(e=>e.wall>=ep.startedIso);
-  const rec={ key:ep.id, savedAt:new Date().toISOString(),
+  const rec={ key:ep.id, savedAt:new Date().toISOString(), code:rsPid(), dirty:true,
     episode:{ id:ep.id, appVersion:APP_VERSION, startedAt:ep.startedIso, captureKind:ep.captureKind, settings:ep.settings,
               sourceMaterial: ep.source ? (/^https?:\/\//i.test(ep.source) ? {link:ep.source} : {name:ep.source}) : null, ...st,
               terminology: S.termFileName ? {file:S.termFileName, termCount:S.terms.length, pairs:S.terms.map(t=>[t.src,t.tgt])} : null },
     data:sessionData(segs,events), csv:sessionCSV(segs) };
-  try{ await rsTx('readwrite',x=>x.put(rec)); ep.saved=true; return true; }catch(e){ diag('Could not save research data: '+friendly(e),'err'); return false; }
+  try{ await rsTx('readwrite',x=>x.put(rec)); ep.saved=true; rsUploadSoon(); return true; }catch(e){ diag('Could not save research data: '+friendly(e),'err'); return false; }
 }
+/* ---- upload: every kept episode (and each checkpoint) is sent to UPLOAD_URL; failures are retried ---- */
+let rsUploading=false, rsUploadTimer=null;
+const rsUploadSoon=()=>{ clearTimeout(rsUploadTimer); rsUploadTimer=setTimeout(rsUpload,3000); };
+async function rsUpload(){
+  if (!STUDY || !UPLOAD_URL || !RS.consent || rsUploading || !navigator.onLine) return;
+  rsUploading=true;
+  try{
+    for (const r of await rsAll()){
+      if (!r.dirty) continue;
+      const c=RS.consent;
+      const body={ code:r.code||rsPid(), browserId:c.anonId, codesUsedInThisBrowser:codesHere(), appVersion:APP_VERSION, deployment:CAI_MODE,
+        consent:{ version:c.version, agreedAt:c.agreedAt, crossBorderStorage:!!c.crossBorder },
+        realTimeAssistedUseHours:+(usageSec/3600).toFixed(2), device:rsDevice(), episode:r.episode, data:r.data };
+      let res; try{ res=await fetch(UPLOAD_URL.replace(/\/$/,'')+'/v1/session',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)}); }catch(e){ break; }
+      if (res.ok || res.status===410 || res.status===400 || res.status===413){
+        r.dirty=false; r.uploadedAt=new Date().toISOString(); if (!res.ok) r.uploadError=res.status;
+        await rsTx('readwrite',x=>x.put(r));
+      } else break;   // 429 / 5xx: try again later
+    }
+  } finally { rsUploading=false; rsRefresh(); }
+}
+setInterval(rsUpload,60000);
+addEventListener('online',rsUpload);
+function rsDevice(){ return { browser:navigator.userAgent, platform:navigator.userAgentData?navigator.userAgentData.platform:navigator.platform,
+  screen:screen.width+'x'+screen.height, window:innerWidth+'x'+innerHeight, pixelRatio:devicePixelRatio,
+  language:navigator.language, timeZone:Intl.DateTimeFormat().resolvedOptions().timeZone }; }
 function rsEpClose(why){
   const ep=RS.ep; if (!ep) return; RS.ep=null;
   logEvent('episode-end',{reason:why});
@@ -1324,9 +1353,10 @@ async function rsRefresh(){
   E.rsJoin.textContent = RS.consent ? 'Consent / 知情同意 ('+rsPid()+')' : 'Consent / 知情同意…';
   E.rsExport.disabled = E.rsWithdraw.disabled = !RS.consent;
   if (!RS.consent){ setStatus(E.rsStatus, RS.declined ? 'Data collection is off (you declined). / 您未同意，不采集数据。' : 'No consent yet. Nothing is collected. / 尚未同意，不采集数据。'); return; }
-  const n=(await rsAll()).length;
+  const allRecs=await rsAll(), n=allRecs.length, pend=allRecs.filter(r=>r.dirty).length;
+  const up = UPLOAD_URL ? (pend ? ' · '+pend+' waiting to upload / '+pend+' 段待上传' : ' · all uploaded / 已全部上传') : '';
   if (!RS.active){ setStatus(E.rsStatus,'Not recording this visit — enter your participant code to record. '+n+' session(s) saved. / 本次未记录，输入编号后开始记录；本机已保存 '+n+' 段。'); return; }
-  setStatus(E.rsStatus,'Collecting as '+rsPid()+' · '+n+' substantial session(s) saved on this computer'+(RS.ep?' · recording now':'')+'. / 本机已保存 '+n+' 段有效使用'+(RS.ep?'，正在记录':'')+'。','ok');
+  setStatus(E.rsStatus,'Collecting as '+rsPid()+' · '+n+' substantial session(s) saved on this computer'+(RS.ep?' · recording now':'')+'. / 本机已保存 '+n+' 段有效使用'+(RS.ep?'，正在记录':'')+'。'+up,'ok');
 }
 /* ---- participant code: random, given once, re-entered at every visit ----
    7 characters from an unambiguous alphabet, the last one a check character that catches typos.
@@ -1352,19 +1382,25 @@ function rsConsentDialog(first){
    '<li><b>What is collected:</b> only substantial real-time sessions (a source played on this computer or in a browser tab, at least 2 minutes long with at least 1 minute of speech): recognized and translated text, timing and latency, numbers and terms shown, which help you looked at, display settings, browser and screen size. 采集内容：仅限实时播放源语、至少 2 分钟且其中至少 1 分钟有语音的使用：识别和翻译文本、时间与延迟、显示的数字和术语、您查看了哪些提示、显示设置、浏览器和屏幕尺寸。</li>'+
    '<li><b>Also collected:</b> the terminology list you load (its term pairs) and the source link or name you enter. 同时采集：您加载的术语表（词对）和您填写的源语链接或材料名。</li>'+
    '<li><b>Not collected:</b> audio, microphone use, uploaded media files, name or contact details. 不采集：音频、麦克风输入、上传的音视频文件、姓名和联系方式。</li>'+
-   '<li><b>Where it goes:</b> stored on this computer; you send the exported package to the researcher. 数据保存在本机，由您导出数据包发给研究人员。</li>'+
+   (UPLOAD_URL
+     ? '<li><b>Where it goes:</b> uploaded automatically to the research server, hosted by <b>Cloudflare, Inc. (USA) — outside mainland China</b>. Kept '+DATA_RETENTION+'. Only the research team can read it. 数据自动上传至研究服务器，该服务器由 <b>Cloudflare, Inc.（美国）</b>托管，<b>位于中国大陆境外</b>；仅研究团队可以查看。</li>'
+     : '<li><b>Where it goes:</b> stored on this computer; you send the exported package to the researcher. 数据保存在本机，由您导出数据包发给研究人员。</li>')+
+   (STUDY_CONTACT ? '<li>Questions or deletion requests / 咨询或删除请求：'+esc(STUDY_CONTACT)+'</li>' : '')+
    '<li><b>Your participant code:</b> after you agree you get a short random code. Write it down: you enter it each time you open the tool (on any device) so your sessions belong together; it also links this data to the formal experiment if you sign up. 同意后您会得到一个随机编号，请记下来：每次打开工具（任何设备）都要输入它，您的数据才能归到一起；报名正式实验时也用它关联数据。</li>'+
    '<li>You must be 18 or older to take part. 参与者须年满 18 周岁。</li>'+
    '<li>Taking part is voluntary. You can still use the tool if you decline, and you can withdraw at any time (this deletes the data saved on this computer). 参与自愿：不同意也可以照常使用；可随时撤回，撤回会删除本机已保存的数据。</li></ul>'+
+   (UPLOAD_URL && !RS.consent ? '<label style="display:flex; gap:8px; align-items:flex-start; margin:10px 0"><input type="checkbox" id="rsXB"> <span><b>I separately agree</b> that my data is transferred to and stored on a server outside mainland China (Cloudflare, Inc., USA). <b>我单独同意</b>将我的数据传输并存储于中国大陆境外的服务器（Cloudflare, Inc.，美国）。</span></label><div id="rsXBErr" class="statusLine err"></div>' : '')+
    '<div style="display:flex; gap:8px; justify-content:flex-end; margin-top:14px; flex-wrap:wrap">'+
    '<button id="rsDecline">'+(RS.consent?'Close / 关闭':'Use without data collection / 不同意，仅使用')+'</button>'+
    (RS.consent?'':'<button id="rsAgreeHave">I agree, I already have a code / 同意，我已有编号</button>')+
    '<button id="rsAgree" class="primary">'+(RS.consent?'Enter my code / 输入编号':'I agree / 我同意')+'</button></div>');
   $('#rsDecline').onclick=()=>{ if (!RS.consent){ RS.declined=true; localStorage.setItem('cai-research-declined','1'); } E.modalBack.classList.remove('on'); rsRefresh(); };
-  const agree=()=>{ if (!RS.consent){ RS.consent={ version:RS_CONSENT_VERSION, agreedAt:new Date().toISOString(), code:null, anonId:anonId() };
-      localStorage.setItem(RS_KEY,JSON.stringify(RS.consent)); localStorage.removeItem('cai-research-declined'); RS.declined=false; logEvent('research-consent'); } };
-  $('#rsAgree').onclick=()=>{ const had=!!RS.consent; agree(); had ? rsCodeDialog() : rsNewCodeDialog(); };
-  if ($('#rsAgreeHave')) $('#rsAgreeHave').onclick=()=>{ agree(); rsCodeDialog(); };
+  const agree=()=>{ if (!RS.consent){
+      if ($('#rsXB') && !$('#rsXB').checked){ $('#rsXBErr').textContent='Please tick the separate consent above, or choose “Use without data collection”. / 请勾选上面的单独同意，或选择「不同意，仅使用」。'; return false; }
+      RS.consent={ version:RS_CONSENT_VERSION, agreedAt:new Date().toISOString(), code:null, anonId:anonId(), crossBorder:!!($('#rsXB')&&$('#rsXB').checked) };
+      localStorage.setItem(RS_KEY,JSON.stringify(RS.consent)); localStorage.removeItem('cai-research-declined'); RS.declined=false; logEvent('research-consent'); } return true; };
+  $('#rsAgree').onclick=()=>{ const had=!!RS.consent; if (!agree()) return; had ? rsCodeDialog() : rsNewCodeDialog(); };
+  if ($('#rsAgreeHave')) $('#rsAgreeHave').onclick=()=>{ if (agree()) rsCodeDialog(); };
 }
 function rsNewCodeDialog(){
   const code=newCode();
@@ -1449,11 +1485,16 @@ async function rsExport(){
   setStatus(E.rsStatus,'Package downloaded ('+all.length+' sessions). Send the ZIP to the researcher. / 已下载，请把 ZIP 发给研究人员。','ok');
 }
 async function rsWithdraw(){
+  if (UPLOAD_URL && RS.consent){   // delete on the server first; keep everything if that fails, so the participant can retry
+    const codes=[...new Set([rsPid(), ...codesHere().map(x=>x.code)].filter(Boolean))];
+    let ok=false; try{ const r=await fetch(UPLOAD_URL.replace(/\/$/,'')+'/v1/withdraw',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({codes})}); ok=r.ok; }catch(e){}
+    if (!ok){ setStatus(E.rsStatus,'Could not reach the research server to delete your data. Check the connection and try again. / 无法连接研究服务器删除数据，请检查网络后重试。','err'); return; }
+  }
   RS.ep=null;
   try{ await rsTx('readwrite',st=>st.clear()); }catch(e){}
   localStorage.removeItem(RS_KEY); localStorage.setItem('cai-research-declined','1'); RS.consent=null; RS.declined=true;
   logEvent('research-withdraw'); rsRefresh();
-  setStatus(E.rsStatus,'Withdrawn. All research data on this computer was deleted; nothing more is collected. / 已撤回，本机数据已全部删除，不再采集。','ok');
+  setStatus(E.rsStatus,(UPLOAD_URL?'Withdrawn. Your data was deleted from the research server and this computer; nothing more is collected. / 已撤回，研究服务器和本机上的数据均已删除，不再采集。':'Withdrawn. All research data on this computer was deleted; nothing more is collected. / 已撤回，本机数据已全部删除，不再采集。'),'ok');
 }
 E.srcInfo.onchange=()=>{ S.sourceInfo=E.srcInfo.value.trim(); logEvent('source-material',{value:S.sourceInfo}); };
 E.rsJoin.onclick=()=> RS.consent && !RS.active && !linkPid() ? rsCodeDialog() : rsConsentDialog(false);

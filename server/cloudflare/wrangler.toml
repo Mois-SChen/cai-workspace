@@ -1,0 +1,11 @@
+name = "cai-research"
+main = "worker.js"
+compatibility_date = "2026-12-01"
+
+[vars]
+ALLOWED_ORIGINS = "https://mois-schen.github.io,http://127.0.0.1:4180"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "cai-research"
+database_id = "REPLACE_WITH_YOUR_D1_DATABASE_ID"
