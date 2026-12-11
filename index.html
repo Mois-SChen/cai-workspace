@@ -1324,12 +1324,28 @@ function rsConsentDialog(first){
    '<li>If you later sign up for the formal experiment, the same ID links this data to your experiment data. 若您之后报名正式实验，同一编号会把这些数据与实验数据关联。</li>'+
    '<li>Taking part is voluntary. You can still use the tool if you decline, and you can withdraw at any time (this deletes the data saved on this computer). 参与自愿：不同意也可以照常使用；可随时撤回，撤回会删除本机已保存的数据。</li></ul>'+
    (linkPid() ? '<p>Your participant code (from your personal link): <b>'+esc(linkPid())+'</b>. Use the same link on every device. 您的参与者编号（来自专属链接）：<b>'+esc(linkPid())+'</b>。换设备时请用同一个链接打开。</p>'
-     : '<label style="display:block; margin:10px 0">Participant code from the researcher, if you have one. Enter the same code on every device and browser. / 研究人员给您的编号（如有）。在每台设备、每个浏览器上都填同一个编号。<br><input id="rsCode" class="rsIn" maxlength="40" value="'+esc(c.code||'')+'" placeholder="e.g. P07"></label>')+
+     : '<div style="margin:10px 0"><b>Your participant code</b> — made from a fixed rule so you get the same code on every device and browser, without giving your name: first letter of your <b>surname</b> (Chinese surnames: first letter of the pinyin, e.g. 王 → W) + your <b>birthday</b> as month and day, two digits each. Example: Ma, born 1 January → <b>M0101</b>.<br>'+
+       '<b>您的参与者编号</b>：按固定规则生成，在任何设备和浏览器上都一样，且不需要提供姓名。规则：<b>姓</b>的首字母（中文姓取拼音首字母，如 王 → W）+ <b>生日</b>的月和日（各两位）。例：马姓、1 月 1 日生日 → <b>M0101</b>。'+
+       '<div style="display:flex; gap:8px; margin-top:8px; align-items:flex-end">'+
+       '<label style="flex:0 0 120px">Surname initial / 姓首字母<input id="rsIni" class="rsIn" maxlength="1" style="text-transform:uppercase" value="'+esc((c.code||'').slice(0,1))+'"></label>'+
+       '<label style="flex:0 0 90px">Month / 月<input id="rsMon" class="rsIn" type="number" min="1" max="12" value="'+((c.code||'').length===5?+(c.code.slice(1,3)):'')+'"></label>'+
+       '<label style="flex:0 0 90px">Day / 日<input id="rsDay" class="rsIn" type="number" min="1" max="31" value="'+((c.code||'').length===5?+(c.code.slice(3,5)):'')+'"></label>'+
+       '<div style="flex:1; text-align:right; font-family:ui-monospace,Menlo,monospace; font-size:18px" id="rsCodePreview"></div></div>'+
+       '<div id="rsCodeErr" class="statusLine err"></div></div>')+
    '<div style="display:flex; gap:8px; justify-content:flex-end; margin-top:14px">'+
    '<button id="rsDecline">'+(RS.consent?'Keep current / 保持':'Use without data collection / 不同意，仅使用')+'</button><button id="rsAgree" class="primary">I agree / 我同意</button></div>');
+  const makeCode=()=>{
+    if (!$('#rsIni')) return linkPid();
+    const ini=$('#rsIni').value.trim().toUpperCase(), m=+$('#rsMon').value, d=+$('#rsDay').value;
+    const days=[31,29,31,30,31,30,31,31,30,31,30,31];
+    if (!/^[A-Z]$/.test(ini) || !(m>=1&&m<=12) || !(d>=1&&d<=days[m-1])) return null;
+    return ini+String(m).padStart(2,'0')+String(d).padStart(2,'0');
+  };
+  if ($('#rsIni')){ const upd=()=>{ $('#rsCodePreview').textContent=makeCode()||''; $('#rsCodeErr').textContent=''; }; ['#rsIni','#rsMon','#rsDay'].forEach(q=>$(q).oninput=upd); upd(); }
   $('#rsDecline').onclick=()=>{ if (!RS.consent){ RS.declined=true; localStorage.setItem('cai-research-declined','1'); } E.modalBack.classList.remove('on'); rsRefresh(); };
   $('#rsAgree').onclick=()=>{
-    const code=linkPid() || ($('#rsCode')?$('#rsCode').value:'').trim().replace(/[^\w\-]/g,'').slice(0,40);
+    const code=makeCode();
+    if (!code){ $('#rsCodeErr').textContent='Please fill in the surname initial (A–Z) and a valid month and day. / 请填写姓的首字母（A–Z）和有效的生日月、日。'; return; }
     RS.consent={ version:RS_CONSENT_VERSION, agreedAt:new Date().toISOString(), code, anonId:anonId() };
     localStorage.setItem(RS_KEY,JSON.stringify(RS.consent)); localStorage.removeItem('cai-research-declined'); RS.declined=false;
     E.modalBack.classList.remove('on'); logEvent('research-consent'); rsRefresh(); usageRender();
@@ -1360,7 +1376,7 @@ async function rsExport(){
   if (!all.length){ setStatus(E.rsStatus,'No substantial sessions saved yet. / 还没有保存的有效使用。','err'); return; }
   const c=RS.consent;
   const manifest={ tool:'CAI Workspace', page:location.origin+location.pathname, exportedAt:new Date().toISOString(),
-    participant:rsPid(), participantCode:c.code||null, codeSource: linkPid()?'personal link':(c.code?'entered':'none (browser ID only)'),
+    participant:rsPid(), participantCode:c.code||null, codeSource: linkPid()?'personal link':(c.code?'self-generated (surname initial + birthday MMDD)':'none (browser ID only)'),
     browserId:c.anonId,
     realTimeAssistedUseHours:+(usageSec/3600).toFixed(2),
     consent:{ version:c.version, agreedAt:c.agreedAt, audio:false },
