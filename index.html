@@ -1382,7 +1382,7 @@ function rsCodeDialog(){
     }
     if (!$('#rsLost').dataset.armed){   // new device and no code: warn once before splitting the data
       $('#rsLost').dataset.armed='1'; $('#rsLost').textContent='Confirm: get a new code / 确认获取新编号';
-      $('#rsCodeErr').textContent='If you already have a code from another device, please find it instead: a new code splits your data into two people. 如果您在别的设备上已有编号，请找回它；新编号会让您的数据被当成两个人。';
+      $('#rsCodeErr').textContent='If you already have a code from another device, please find it. 如果您在别的设备上已有编号，请找回它。';
       return;
     }
     RS.newCodeReason='new code on a device without a code (participant had none or lost it)'; rsNewCodeDialog();
