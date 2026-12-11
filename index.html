@@ -1324,26 +1324,29 @@ function rsConsentDialog(first){
    '<li>If you later sign up for the formal experiment, the same ID links this data to your experiment data. 若您之后报名正式实验，同一编号会把这些数据与实验数据关联。</li>'+
    '<li>Taking part is voluntary. You can still use the tool if you decline, and you can withdraw at any time (this deletes the data saved on this computer). 参与自愿：不同意也可以照常使用；可随时撤回，撤回会删除本机已保存的数据。</li></ul>'+
    (linkPid() ? '<p>Your participant code (from your personal link): <b>'+esc(linkPid())+'</b>. Use the same link on every device. 您的参与者编号（来自专属链接）：<b>'+esc(linkPid())+'</b>。换设备时请用同一个链接打开。</p>'
-     : '<div style="margin:10px 0"><b>Your participant code</b> — made from a fixed rule so you get the same code on every device and browser: the <b>initials of your full name</b> (pinyin for Chinese names) + the <b>last six characters of your ID card number</b> (the last one may be X). Example: 张三 → <b>ZS050012</b>.<br>'+
-       '<b>您的参与者编号</b>：按固定规则生成，在任何设备和浏览器上都一样。规则：<b>姓名拼音首字母</b> + <b>身份证号后六位</b>（最后一位可以是 X）。例：张三 → <b>ZS050012</b>。'+
-       '<div style="display:flex; gap:8px; margin-top:8px; align-items:flex-end">'+
-       '<label style="flex:0 0 140px">Name initials / 姓名首字母<input id="rsIni" class="rsIn" maxlength="4" style="text-transform:uppercase" placeholder="ZS" value="'+esc((c.code||'').replace(/[0-9X]{6}$/,''))+'"></label>'+
-       '<label style="flex:0 0 150px">ID last 6 / 身份证后六位<input id="rsId6" class="rsIn" maxlength="6" style="text-transform:uppercase" placeholder="050012" value="'+esc(((c.code||'').match(/[0-9X]{6}$/)||[''])[0])+'"></label>'+
+     : '<div style="margin:10px 0"><b>Your participant code</b> — made from a fixed rule so you get the same code on every device and browser, without giving your name: first letter of your <b>surname</b> (Chinese surnames: first letter of the pinyin, e.g. 马 → M) + your <b>birthday</b> month and day (two digits each) + the <b>last two digits of your mobile number</b>. Example: 马, born 1 January, mobile ending 23 → <b>M010123</b>.<br>'+
+       '<b>您的参与者编号</b>：按固定规则生成，在任何设备和浏览器上都一样，且不需要提供姓名。规则：<b>姓</b>的拼音首字母 + <b>生日</b>的月和日（各两位）+ <b>手机号最后两位</b>。例：马姓、1 月 1 日生日、手机尾号 23 → <b>M010123</b>。'+
+       '<div style="display:flex; gap:8px; margin-top:8px; align-items:flex-end; flex-wrap:wrap">'+
+       '<label style="flex:0 0 110px">Surname initial / 姓首字母<input id="rsIni" class="rsIn" maxlength="1" style="text-transform:uppercase" placeholder="M"></label>'+
+       '<label style="flex:0 0 80px">Month / 月<input id="rsMon" class="rsIn" type="number" min="1" max="12" placeholder="1"></label>'+
+       '<label style="flex:0 0 80px">Day / 日<input id="rsDay" class="rsIn" type="number" min="1" max="31" placeholder="1"></label>'+
+       '<label style="flex:0 0 120px">Mobile last 2 / 手机尾号两位<input id="rsTel" class="rsIn" maxlength="2" inputmode="numeric" placeholder="23"></label>'+
        '<div style="flex:1; text-align:right; font-family:ui-monospace,Menlo,monospace; font-size:18px" id="rsCodePreview"></div></div>'+
        '<div id="rsCodeErr" class="statusLine err"></div></div>')+
    '<div style="display:flex; gap:8px; justify-content:flex-end; margin-top:14px">'+
    '<button id="rsDecline">'+(RS.consent?'Keep current / 保持':'Use without data collection / 不同意，仅使用')+'</button><button id="rsAgree" class="primary">I agree / 我同意</button></div>');
   const makeCode=()=>{
     if (!$('#rsIni')) return linkPid();
-    const ini=$('#rsIni').value.trim().toUpperCase(), id6=$('#rsId6').value.trim().toUpperCase();
-    if (!/^[A-Z]{1,4}$/.test(ini) || !/^\d{5}[\dX]$/.test(id6)) return null;
-    return ini+id6;
+    const ini=$('#rsIni').value.trim().toUpperCase(), m=+$('#rsMon').value, d=+$('#rsDay').value, tel=$('#rsTel').value.trim();
+    const days=[31,29,31,30,31,30,31,31,30,31,30,31];
+    if (!/^[A-Z]$/.test(ini) || !(m>=1&&m<=12) || !(d>=1&&d<=days[m-1]) || !/^\d{2}$/.test(tel)) return null;
+    return ini+String(m).padStart(2,'0')+String(d).padStart(2,'0')+tel;
   };
-  if ($('#rsIni')){ const upd=()=>{ $('#rsCodePreview').textContent=makeCode()||''; $('#rsCodeErr').textContent=''; }; ['#rsIni','#rsId6'].forEach(q=>$(q).oninput=upd); upd(); }
+  if ($('#rsIni')){ const upd=()=>{ $('#rsCodePreview').textContent=makeCode()||''; $('#rsCodeErr').textContent=''; }; ['#rsIni','#rsMon','#rsDay','#rsTel'].forEach(q=>$(q).oninput=upd); upd(); }
   $('#rsDecline').onclick=()=>{ if (!RS.consent){ RS.declined=true; localStorage.setItem('cai-research-declined','1'); } E.modalBack.classList.remove('on'); rsRefresh(); };
   $('#rsAgree').onclick=()=>{
     const code=makeCode();
-    if (!code){ $('#rsCodeErr').textContent='Please enter your name initials (letters) and the last six characters of your ID number (digits, the last may be X). / 请填写姓名首字母（字母）和身份证号后六位（数字，最后一位可为 X）。'; return; }
+    if (!code){ $('#rsCodeErr').textContent='Please fill in the surname initial (A–Z), a valid birthday month and day, and the last two digits of your mobile number. / 请填写姓的首字母（A–Z）、有效的生日月和日，以及手机号最后两位。'; return; }
     RS.consent={ version:RS_CONSENT_VERSION, agreedAt:new Date().toISOString(), code, anonId:anonId() };
     localStorage.setItem(RS_KEY,JSON.stringify(RS.consent)); localStorage.removeItem('cai-research-declined'); RS.declined=false;
     E.modalBack.classList.remove('on'); logEvent('research-consent'); rsRefresh(); usageRender();
@@ -1374,7 +1377,7 @@ async function rsExport(){
   if (!all.length){ setStatus(E.rsStatus,'No substantial sessions saved yet. / 还没有保存的有效使用。','err'); return; }
   const c=RS.consent;
   const manifest={ tool:'CAI Workspace', page:location.origin+location.pathname, exportedAt:new Date().toISOString(),
-    participant:rsPid(), participantCode:c.code||null, codeSource: linkPid()?'personal link':(c.code?'self-generated (name initials + last 6 of ID number)':'none (browser ID only)'),
+    participant:rsPid(), participantCode:c.code||null, codeSource: linkPid()?'personal link':(c.code?'self-generated (surname initial + birthday MMDD + last 2 mobile digits)':'none (browser ID only)'),
     browserId:c.anonId,
     realTimeAssistedUseHours:+(usageSec/3600).toFixed(2),
     consent:{ version:c.version, agreedAt:c.agreedAt, audio:false },
