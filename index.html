@@ -1189,16 +1189,25 @@ E.newSession.onclick=()=>{
 
 /* =====================================================================
    RESEARCH DATA (opt-in, stored only on this computer)
-   Only complete interpreting TASKS are kept: the participant presses Start task and
-   End task; on End the task is checked (duration, output, unchanged settings, self-report)
+   Only complete interpreting TASKS on a source played in real time are kept (live mode,
+   computer audio or tab capture; never the microphone, never uploaded files). The participant
+   enters the source length at Start; on End the task is checked (ran for >= 90 % of the source,
+   capture and processing stayed on, settings unchanged, source confirmed played to the end)
    and an incomplete task is discarded. Nothing is ever uploaded; the participant
    exports one ZIP and sends it to the researcher.
-   A study link can preset the task:  ?task=<material name>&minmin=<minimum minutes>
+   A study link can preset the task:  ?task=<material name>&len=<source length, m:ss>
    ===================================================================== */
 const RS_KEY='cai-research-consent', RS_CONSENT_VERSION='2';
 const RS_URL=new URLSearchParams(location.search);
-const RS_MIN_MIN=Math.max(0.5, parseFloat(RS_URL.get('minmin'))||5);   // minimum task length, minutes
-const RS_MIN_SEGS=5;
+const RS_MIN_SEGS=3;            // filters accidental start/stop
+const RS_MIN_COVER=0.9;         // task must last at least 90 % of the declared source length
+const RS_MAX_GAP=0.05;          // capture/processing may be off for at most 5 % of the task (min 10 s)
+const rsLiveSource=()=> S.mode==='live' && S.cap.active && (S.cap.kind==='sysaudio'||S.cap.kind==='display');
+function parseLen(v){ v=String(v||'').trim(); if(!v) return null;
+  const p=v.split(/[:：]/).map(Number); if (p.some(isNaN)) return null;
+  const sec=p.length===3?p[0]*3600+p[1]*60+p[2]:p.length===2?p[0]*60+p[1]:p[0]*60;   // a bare number = minutes
+  return sec>0?sec:null; }
+const fmtLen=sec=>Math.floor(sec/60)+':'+String(Math.round(sec%60)).padStart(2,'0');
 const RS={ consent:null, db:null, task:null };
 try{ RS.consent=JSON.parse(localStorage.getItem(RS_KEY)||'null'); }catch(e){}
 function rsDB(){
@@ -1242,7 +1251,7 @@ function rsConsentDialog(){
   openModal('Take part in the study / 参与研究',
    '<p>This tool can record your <b>interpreting tasks</b> for a research study. 本工具可以为研究记录您的<b>口译任务</b>。</p>'+
    '<ul style="margin:8px 0 8px 18px; line-height:1.6">'+
-   '<li><b>Only tasks you start and finish are recorded.</b> Ordinary use and unfinished tasks are not saved. 只记录您主动开始并完成的任务，平时使用和未完成的任务不保存。</li>'+
+   '<li><b>Only tasks you start and finish are recorded</b>, on a source played in real time (online video or a file in your own player). Microphone input, uploaded files, ordinary use and unfinished tasks are not saved. 只记录您主动开始并完成、实时播放源语（网页视频或本机播放器）的任务；麦克风输入、上传文件、平时使用和未完成的任务都不保存。</li>'+
    '<li><b>Stored only on this computer.</b> Nothing is uploaded; you decide when to send the package to the researcher. 数据只保存在本机，不会上传，由您决定何时发送。</li>'+
    '<li><b>Usage data:</b> task length, engines, languages, browser, latency per sentence, buttons used, your answers after each task. 使用数据：任务时长、引擎、语言、浏览器、每句延迟、使用的功能、任务后的问卷回答。</li>'+
    '<li><b>No audio is ever saved.</b> 不保存任何音频。</li>'+
@@ -1261,30 +1270,47 @@ function rsConsentDialog(){
   };
 }
 function rsStartDialog(){
-  const preset=RS_URL.get('task')||'';
+  if (!rsLiveSource() || !S.processing){
+    setStatus(E.rsStatus,'Before starting a task: in Live mode choose “Computer audio” or “Browser tab” as input, press Start capture and Start ASR + MT processing. The microphone and uploaded files are not recorded. / 开始任务前：在 Live 模式选择「Computer audio」或「Browser tab」，点 Start capture 和 Start ASR + MT processing。麦克风输入和上传文件不记录。','err');
+    return;
+  }
+  const preset=RS_URL.get('task')||'', presetLen=parseLen(RS_URL.get('len'));
   openModal('Start interpreting task / 开始口译任务',
-   '<p>Recording starts now and stops when you press <b>End task</b>. The current output is cleared. Please do the whole task in one go and don’t change engines or languages during it. 点开始后开始记录，点「结束任务」停止；当前输出会被清空。请一次完成整个任务，中途不要更换引擎或语言。</p>'+
-   '<label style="display:block; margin:10px 0">Task / material (speech, video, recording) / 任务或材料名称<br><input id="rsMat" class="rsIn" maxlength="120" value="'+esc(preset)+'" placeholder="e.g. UN speech 2024-03, part 1"'+(preset?' readonly':'')+'></label>'+
+   '<p>Have the source (online video, or a file in your own player) <b>ready but paused at the beginning</b>. Press Start, then play it right away and interpret to the end. 请把源语（网页视频或本机播放器）<b>准备好并停在开头</b>，点开始后立即播放，并一直译到结尾。</p>'+
+   '<label style="display:block; margin:10px 0">Source / material name / 源语材料名称<br><input id="rsMat" class="rsIn" maxlength="120" value="'+esc(preset)+'" placeholder="e.g. UN speech 2024-03, part 1"'+(preset?' readonly':'')+'></label>'+
+   '<label style="display:block; margin:10px 0">Source length as shown by the player (m:ss) / 播放器显示的源语总时长（分:秒）<br><input id="rsLen" class="rsIn" maxlength="9" value="'+(presetLen?fmtLen(presetLen):'')+'" placeholder="e.g. 2:35"'+(presetLen?' readonly':'')+'></label>'+
    '<label style="display:block; margin:10px 0">Interpreting mode / 口译形式<br><select id="rsModeSel" class="rsIn"><option value="simultaneous">Simultaneous / 同传</option><option value="consecutive">Consecutive / 交传</option><option value="sight">Sight translation / 视译</option><option value="other">Other / 其他</option></select></label>'+
-   '<div class="hint">A task counts as complete only if it lasts at least '+RS_MIN_MIN+' min, produces at least '+RS_MIN_SEGS+' sentences, keeps the same settings, and you confirm you finished it. 任务至少 '+RS_MIN_MIN+' 分钟、至少 '+RS_MIN_SEGS+' 句输出、设置不变，且您确认完成，才会被保存。</div>'+
+   '<div class="hint">The task is saved only if the source is played to the end, capture and processing stay on, and settings don’t change. Stopping early or switching sources discards it. 只有源语播完、采集和处理一直开着、设置未变时才保存；中途停止或切换音源则作废。</div>'+
+   '<div id="rsStartErr" class="statusLine err"></div>'+
    '<div style="display:flex; gap:8px; justify-content:flex-end; margin-top:14px"><button id="rsCancel">Cancel / 取消</button><button id="rsGo" class="primary">Start / 开始</button></div>');
   $('#rsCancel').onclick=()=>E.modalBack.classList.remove('on');
   $('#rsGo').onclick=()=>{
-    const material=$('#rsMat').value.trim()||'(unnamed task)';
+    const material=$('#rsMat').value.trim(), len=parseLen($('#rsLen').value);
+    if (!material){ $('#rsStartErr').textContent='Please name the source. / 请填写材料名称。'; return; }
+    if (!len || len<15 || len>4*3600){ $('#rsStartErr').textContent='Please enter the source length, e.g. 2:35. / 请填写源语时长，例如 2:35。'; return; }
     E.modalBack.classList.remove('on');
     clearOutput(); S.events=[]; S.sessionStart=new Date();
-    RS.task={ id:tsName()+'-'+Math.random().toString(36).slice(2,6), material, mode:$('#rsModeSel').value,
-              presetFromLink:!!preset, startedAt:Date.now(), settings:rsSettings() };
-    logEvent('task-start',{material, mode:RS.task.mode});
+    RS.task={ id:tsName()+'-'+Math.random().toString(36).slice(2,6), material, sourceLengthSec:len, mode:$('#rsModeSel').value,
+              captureKind:S.cap.kind, presetFromLink:!!(preset||presetLen), startedAt:Date.now(), settings:rsSettings(), offSec:0, sourceChanged:false, prompted:false };
+    logEvent('task-start',{material, sourceLengthSec:len, mode:RS.task.mode, captureKind:S.cap.kind});
     rsSaveDraft(); rsRefresh();
   };
 }
+// Once a second while a task runs: count time with capture/processing off, notice a source switch,
+// and offer End task when the source has had time to finish and the capture stops.
+setInterval(()=>{
+  const t=RS.task; if (!t) return;
+  if (!rsLiveSource() || !S.processing || S.cap.paused) t.offSec++;
+  if (S.cap.active && S.cap.kind!==t.captureKind) t.sourceChanged=true;
+  const elapsed=(Date.now()-t.startedAt)/1000;
+  if (!t.prompted && !S.cap.active && elapsed>=RS_MIN_COVER*t.sourceLengthSec){ t.prompted=true; rsEndDialog(); }
+},1000);
 function rsEndDialog(){
-  const t=RS.task, mins=(Date.now()-t.startedAt)/60000;
+  const t=RS.task, mins=(Date.now()-t.startedAt)/60000, secs=mins*60;
   const segs=S.segments.filter(s=>s.status==='final'&&s.srcText).length;
   openModal('End task / 结束任务',
-   '<p>Task “'+esc(t.material)+'” · '+mins.toFixed(1)+' min · '+segs+' sentences.</p>'+
-   '<label style="display:block; margin:10px 0">Did you interpret the whole material to the end? / 是否完整口译到了结尾？<br><select id="rsDone" class="rsIn"><option value="">— choose / 请选择 —</option><option value="yes">Yes, the whole task / 是，完整完成</option><option value="no">No, I stopped early / 否，中途停止</option></select></label>'+
+   '<p>“'+esc(t.material)+'” · source '+fmtLen(t.sourceLengthSec)+' · task ran '+fmtLen(secs)+' · '+segs+' sentences.</p>'+
+   '<label style="display:block; margin:10px 0">Did the source play to the end, and did you interpret all of it? / 源语是否播放到结尾，并且您全程口译了？<br><select id="rsDone" class="rsIn"><option value="">— choose / 请选择 —</option><option value="yes">Yes, played to the end and interpreted throughout / 是，播完且全程口译</option><option value="no">No, stopped or skipped / 否，中途停止或跳过</option></select></label>'+
    '<label style="display:block; margin:10px 0">How helpful was the tool for this task? (1 = not at all, 5 = very) / 本次任务中工具有多大帮助？<br><select id="rsHelp" class="rsIn"><option value="">—</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select></label>'+
    '<label style="display:block; margin:10px 0">Interruptions or technical problems? (optional) / 有无中断或技术问题（可选）<br><textarea id="rsNote" class="rsIn" rows="2" maxlength="600"></textarea></label>'+
    '<div style="display:flex; gap:8px; justify-content:flex-end; margin-top:14px"><button id="rsBack">Continue task / 继续任务</button><button id="rsFinish" class="primary">End task / 结束</button></div>');
@@ -1295,10 +1321,12 @@ function rsEndDialog(){
     try{ stopEverything(); }catch(e){}
     const survey={ completedWholeTask:done==='yes', helpfulness:$('#rsHelp').value?+$('#rsHelp').value:null, note:$('#rsNote').value.trim()||null };
     const reasons=[];
-    if (mins<RS_MIN_MIN) reasons.push('shorter than '+RS_MIN_MIN+' min / 不足 '+RS_MIN_MIN+' 分钟');
+    if (secs<RS_MIN_COVER*t.sourceLengthSec) reasons.push('the task was shorter than the source ('+fmtLen(secs)+' of '+fmtLen(t.sourceLengthSec)+') / 任务时长短于源语');
+    if (t.offSec>Math.max(10,RS_MAX_GAP*secs)) reasons.push('capture or processing was off for '+t.offSec+' s / 采集或处理中断了 '+t.offSec+' 秒');
+    if (t.sourceChanged) reasons.push('the audio source was switched / 切换过音源');
     if (segs<RS_MIN_SEGS) reasons.push('fewer than '+RS_MIN_SEGS+' sentences / 少于 '+RS_MIN_SEGS+' 句');
     if (rsSettings()!==t.settings) reasons.push('settings changed during the task / 任务中更改了设置');
-    if (!survey.completedWholeTask) reasons.push('not finished / 未完成');
+    if (!survey.completedWholeTask) reasons.push('source not played to the end / 源语未播完');
     logEvent('task-end',{complete:!reasons.length, reasons});
     RS.task=null;
     try{ await rsTx('readwrite',st=>st.delete('draft')); }catch(e){}
@@ -1307,7 +1335,8 @@ function rsEndDialog(){
       setStatus(E.rsStatus,'Task not saved: '+reasons.join('; ')+'.','err');
       return;
     }
-    const task={ id:t.id, material:t.material, mode:t.mode, presetFromLink:t.presetFromLink,
+    const task={ id:t.id, material:t.material, sourceLengthSec:t.sourceLengthSec, mode:t.mode, captureKind:t.captureKind,
+                 coverage:+(secs/t.sourceLengthSec).toFixed(3), offSec:t.offSec, presetFromLink:t.presetFromLink,
                  startedAt:new Date(t.startedAt).toISOString(), endedAt:new Date().toISOString(),
                  durationMin:+mins.toFixed(2), sentences:segs, survey: RS.consent.text?survey:{...survey, note: survey.note?'(omitted: text not consented)':null} };
     const rec={ key:t.id, savedAt:new Date().toISOString(), task, data:rsStrip(sessionData()), csv: RS.consent.text ? sessionCSV() : null };
@@ -1343,7 +1372,8 @@ async function rsExport(){
     participant:c.participant, participantCode:c.code||null, anonymousId:c.anonId,
     consent:{ version:c.version, agreedAt:c.agreedAt, scopes: c.text?['usage','text']:['usage'], audio:false },
     browser:navigator.userAgent, language:navigator.language, timeZone:Intl.DateTimeFormat().resolvedOptions().timeZone,
-    minimumTaskMinutes:RS_MIN_MIN, minimumSentences:RS_MIN_SEGS,
+    completenessRules:{ liveSourceOnly:'computer audio or browser tab capture (no microphone, no uploaded files)',
+      minCoverageOfSourceLength:RS_MIN_COVER, maxOffFraction:RS_MAX_GAP, minSentences:RS_MIN_SEGS, settingsUnchanged:true, participantConfirmedEnd:true },
     tasks: all.map(r=>({ file:'tasks/'+r.key+'.json', ...r.task })) };
   const files=[{name:'manifest.json',data:JSON.stringify(manifest,null,2)},
     {name:'README.txt',data:'CAI Workspace research package\r\nParticipant: '+c.participant+'\r\nComplete tasks: '+all.length+'\r\nSend this ZIP file to the researcher. / 请把这个 ZIP 文件发给研究人员。\r\nNo audio is included. / 不含任何音频。\r\n'}];
