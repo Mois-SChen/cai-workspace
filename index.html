@@ -676,27 +676,123 @@ function matchNumbers(text){
   return out;
 }
 
+/* ---------- bilingual number conversion (万/亿 ↔ thousand/million/billion) ---------- */
+const ZH_DIG={'零':0,'〇':0,'一':1,'二':2,'两':2,'三':3,'四':4,'五':5,'六':6,'七':7,'八':8,'九':9};
+const ZH_UNIT={'十':10,'百':100,'千':1000};
+function zhNumeral(str){
+  const dec=str.match(/^(.*?)点([零〇一二两三四五六七八九]+)(万亿|亿|万)?$/);
+  if (dec){ const a=dec[1]?zhNumeral(dec[1]):0; if(a==null) return null;
+    let d=''; for (const ch of dec[2]) d+=ZH_DIG[ch];
+    return parseFloat(a+'.'+d)*({'万亿':1e12,'亿':1e8,'万':1e4}[dec[3]]||1); }
+  const ip=str, fp='';
+  let total=0, section=0, num=0, seen=false;
+  for (const ch of ip){
+    if (ch in ZH_DIG){ num=ZH_DIG[ch]; seen=true; }
+    else if (ch in ZH_UNIT){ section+=(num||1)*ZH_UNIT[ch]; num=0; seen=true; }
+    else if (ch==='万'){ total+=(section+num)*1e4; section=num=0; }
+    else if (ch==='亿'){ total=(total+section+num)*1e8; section=num=0; }
+    else return null;
+  }
+  let v=total+section+num;
+  if (fp){ let d=''; for (const ch of fp){ if(!(ch in ZH_DIG)) return null; d+=ZH_DIG[ch]; } v=parseFloat(v+'.'+d); }
+  return seen||fp ? v : null;
+}
+const EN_SMALL={zero:0,one:1,two:2,three:3,four:4,five:5,six:6,seven:7,eight:8,nine:9,ten:10,eleven:11,twelve:12,thirteen:13,fourteen:14,fifteen:15,sixteen:16,seventeen:17,eighteen:18,nineteen:19,twenty:20,thirty:30,forty:40,fifty:50,sixty:60,seventy:70,eighty:80,ninety:90,dozen:12};
+const EN_SCALE={thousand:1e3,million:1e6,billion:1e9,trillion:1e12};
+function enWords(str){
+  let total=0, cur=0, any=false;
+  for (const w of str.toLowerCase().split(/[\s-]+/).filter(Boolean)){
+    if (w==='and'||w==='a') continue;
+    if (w in EN_SMALL){ cur+=EN_SMALL[w]; any=true; }
+    else if (w==='hundred'){ cur=(cur||1)*100; any=true; }
+    else if (w in EN_SCALE){ total+=(cur||1)*EN_SCALE[w]; cur=0; any=true; }
+    else return null;                       // ordinals etc.
+  }
+  return any ? total+cur : null;
+}
+const CURRENCIES=[
+  {re:/\$|US\$|USD|美元|dollars?/i, en:v=>'$'+v, zh:v=>v+'美元'},
+  {re:/￥|¥|RMB|CNY|人民币|元|块|yuan/i, en:v=>v+' yuan', zh:v=>v+'元'},
+  {re:/€|EUR|欧元|euros?/i, en:v=>'€'+v, zh:v=>v+'欧元'},
+  {re:/£|GBP|英镑|pounds?/i, en:v=>'£'+v, zh:v=>v+'英镑'}
+];
+const trimNum=x=>String(Number(x.toFixed(4)));
+function fmtEnNum(v){
+  if (v>=1e12) return trimNum(v/1e12)+' trillion';
+  if (v>=1e9)  return trimNum(v/1e9)+' billion';
+  if (v>=1e6)  return trimNum(v/1e6)+' million';
+  return v.toLocaleString('en-US',{maximumFractionDigits:4});
+}
+function fmtZhNum(v){
+  if (v>=1e12) return trimNum(v/1e12)+'万亿';
+  if (v>=1e8)  return trimNum(v/1e8)+'亿';
+  if (v>=1e4)  return trimNum(v/1e4)+'万';
+  return trimNum(v);
+}
+// Returns the number written the other language's way, or null when there is nothing useful to add.
+function convertNumber(text){
+  const t=text.trim();
+  if (/年|月|日|号|\b(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)/i.test(t)) return null;   // dates
+  if (/\d\s*(?:[-–—~〜]|到|至)\s*\d|[零一二两三四五六七八九十](?:到|至)[零一二两三四五六七八九十]/.test(t)) return null;  // ranges
+  const zhSrc=/[㐀-鿿]/.test(t.replace(/万|亿|元|美元|欧元|英镑|人民币|块/g,'').replace(/[零〇一二两三四五六七八九十百千点]/g,'x')) || /[零〇一二两三四五六七八九十百千万亿]/.test(t);
+  const pct=/%|％|percent|per cent|个百分点|百分之|percentage point/i.test(t);
+  const pts=/个百分点|percentage points?/i.test(t);
+  const cur=CURRENCIES.find(c=>c.re.test(t));
+  let body=t.replace(/个百分点|百分之|percentage points?|percent|per cent|[%％]/gi,' ');
+  if (cur) body=body.replace(new RegExp(cur.re.source,'gi'),' ');
+  body=body.trim();
+  let v=null, scaled=false;
+  const m=body.match(/(\d[\d,，]*(?:[.．]\d+)?)/);
+  if (m){
+    v=parseFloat(m[1].replace(/[,，]/g,'').replace('．','.'));
+    const rest=body.slice(m.index+m[1].length).trim().toLowerCase();
+    const sc={'万亿':1e12,'亿':1e8,'万':1e4,'千':1e3,trillion:1e12,billion:1e9,million:1e6,thousand:1e3}[(rest.match(/^(万亿|亿|万|千|trillion|billion|million|thousand)/)||[])[1]];
+    if (sc){ v*=sc; scaled=true; }
+  } else if (/[零〇一二两三四五六七八九十百千万亿]/.test(body)){
+    v=zhNumeral(body.replace(/\s+/g,'')); scaled=/[万亿]/.test(body);
+  } else {
+    v=enWords(body); scaled=/thousand|million|billion|trillion/i.test(body);
+  }
+  if (v==null || isNaN(v)) return null;
+  const toZh=!zhSrc;
+  let out;
+  if (pts) out = toZh ? trimNum(v)+'个百分点' : trimNum(v)+' percentage points';
+  else if (pct) out = trimNum(v)+'%';
+  else {
+    const n = toZh ? fmtZhNum(v) : fmtEnNum(v);
+    out = cur ? (toZh ? cur.zh(n) : cur.en(n)) : n;
+  }
+  const plain=s=>s.replace(/[\s,，]/g,'').toLowerCase();
+  if (plain(out)===plain(t)) return null;
+  if (!pct && !cur && !scaled && v<1e4 && /^\d/.test(t)) return null;   // "9" = "9": nothing to add
+  return out;
+}
+
 /* =====================================================================
    TERMINOLOGY MATCHING — longest term wins, whole term = one block
    ===================================================================== */
-function matchTerms(text, langCode){
-  const out=[]; if (!S.terms.length) return out;
-  const isEn = langCode==='en';
-  const hay = isEn ? text.toLowerCase() : text;
-  for (const tm of S.terms){                       // S.terms is sorted longest-first
-    const needleRaw = (langCode===S.srcLang) ? tm.src : tm.tgt;
-    if (!needleRaw) continue;
-    const needle = isEn ? needleRaw.toLowerCase() : needleRaw;
+/* Each uploaded pair works in both directions: whichever side appears in the text
+   is matched, and the other side is its counterpart (src = side found, tgt = other side). */
+const hasLatin = s => /[a-z0-9]/i.test(s);
+function matchTerms(text){
+  const out=[]; if (!S.terms.length || !text) return out;
+  const low = text.toLowerCase();
+  const cands=[];
+  for (const tm of S.terms) for (const [found,other] of [[tm.src,tm.tgt],[tm.tgt,tm.src]]) if (found) cands.push({found,other,pair:tm});
+  cands.sort((a,b)=>b.found.length-a.found.length);   // longest term wins
+  for (const c of cands){
+    const latin = hasLatin(c.found);
+    const hay = latin ? low : text, needle = latin ? c.found.toLowerCase() : c.found;
     let from=0;
     while (true){
       const i = hay.indexOf(needle, from);
       if (i<0) break;
       const end=i+needle.length;
-      // word boundaries for English terms
-      const okL = !isEn || i===0 || !/[a-z0-9]/i.test(hay[i-1]);
-      const okR = !isEn || end>=hay.length || !/[a-z0-9]/i.test(hay[end]);
+      // word boundaries for Latin-script terms
+      const okL = !latin || i===0 || !/[a-z0-9]/i.test(hay[i-1]) || !/[a-z0-9]/i.test(needle[0]);
+      const okR = !latin || end>=hay.length || !/[a-z0-9]/i.test(hay[end]) || !/[a-z0-9]/i.test(needle[needle.length-1]);
       if (okL && okR && !out.some(r=>i<r.end && end>r.start))
-        out.push({start:i, end, text:text.slice(i,end), type:'term', src:tm.src, tgt:tm.tgt});
+        out.push({start:i, end, text:text.slice(i,end), type:'term', src:c.found, tgt:c.other, pairSrc:c.pair.src, pairTgt:c.pair.tgt});
       from=i+1;
     }
   }
@@ -704,8 +800,8 @@ function matchTerms(text, langCode){
 }
 
 /* ---------- combine term + number ranges (terms take priority) ---------- */
-function findRanges(text, langCode){
-  const terms = matchTerms(text, langCode);
+function findRanges(text){
+  const terms = matchTerms(text);
   const nums  = matchNumbers(text).filter(n => !terms.some(t => n.start<t.end && n.end>t.start));
   // dedupe/merge overlapping numbers: keep longest
   nums.sort((a,b)=> a.start-b.start || (b.end-b.start)-(a.end-a.start));
@@ -751,7 +847,7 @@ const PHRASE_BREAK = /[,;:.!?，。；：！？、—]/;
 
 function buildSegHTML(text, lang){
   // returns { html, numbers[], terms[], units:{word,phrase} }
-  const ranges = findRanges(text, lang);
+  const ranges = findRanges(text);
   let html='', pos=0, wordIdx=0, phraseIdx=0;
   const numbers=[], terms=[];
   const push = (tokText, cls, extra)=>{
@@ -762,7 +858,7 @@ function buildSegHTML(text, lang){
   for (const r of ranges){
     if (r.start>pos) for (const t of tokenizeGap(text.slice(pos,r.start), lang)){ if (t.trim()==='') { html+=esc(t); continue; } push(t); }
     if (r.type==='num'){ numbers.push(r.text); push(r.text,'num'); }
-    else { terms.push({src:r.src, tgt:r.tgt, matched:r.text}); push(r.text,'term',' title="'+esc(r.src+' → '+r.tgt)+'"'); }
+    else { terms.push({src:r.src, tgt:r.tgt, matched:r.text, pairSrc:r.pairSrc, pairTgt:r.pairTgt}); push(r.text,'term',' title="'+esc(r.src+' ⇄ '+r.tgt)+'"'); }
     pos=r.end;
   }
   if (pos<text.length) for (const t of tokenizeGap(text.slice(pos), lang)){ if (t.trim()===''){ html+=esc(t); continue; } push(t); }
@@ -788,17 +884,17 @@ function renderSeg(seg, opts){
 
   if (seg.status!=='final'){
     // partial: plain in-place text update (minimal jumping), highlight terms/numbers where feasible
-    const b = buildSegHTML(seg.srcText, S.srcLang);
+    const b = buildSegHTML(seg.srcText, sentenceLang(seg.srcText));
     srcCell.querySelector('.segtext').innerHTML = b.html || '<span style="opacity:.5">…</span>';
     mtCell.querySelector('.segtext').innerHTML = seg.mtText ? esc(seg.mtText) : '';
   } else {
-    const bs = buildSegHTML(seg.srcText, S.srcLang);
+    const bs = buildSegHTML(seg.srcText, sentenceLang(seg.srcText));
     seg.numbers=bs.numbers; seg.terms=bs.terms; seg.srcUnits=bs.units;
     srcCell.querySelector('.segtext').innerHTML = bs.html;
     if (seg.numbers.length && seg.tNumDetect==null) seg.tNumDetect = nowT();
     if (seg.terms.length && seg.tTermDetect==null) seg.tTermDetect = nowT();
     if (seg.mtText){
-      const bm = buildSegHTML(seg.mtText, S.tgtLang);
+      const bm = buildSegHTML(seg.mtText, otherLang(sentenceLang(seg.srcText)));
       seg.mtNumbers=bm.numbers; seg.mtTerms=bm.terms; seg.mtUnits=bm.units;
       mtCell.querySelector('.segtext').innerHTML = bm.html;
     } else {
@@ -853,8 +949,8 @@ function addSupportChips(seg){
     while (E.supportChips.children.length>60) E.supportChips.removeChild(E.supportChips.firstChild);
     E.supportChips.scrollLeft=E.supportChips.scrollWidth;
   };
-  seg.numbers.forEach(n=>mk('num',n,'Number detected in ASR'));
-  seg.terms.forEach(t=>mk('term',t.src+' → '+t.tgt,'Terminology match'));
+  seg.numbers.forEach(n=>{ const c=convertNumber(n); mk('num', c ? n+' = '+c : n, 'Number detected in ASR'); });
+  seg.terms.forEach(t=>mk('term',t.src+' ⇄ '+t.tgt,'Terminology pair ('+t.pairSrc+' ⇄ '+t.pairTgt+')'));
 }
 function flashRow(row){
   row.style.transition='background .5s'; row.style.background='rgba(77,163,255,.18)';
@@ -1896,13 +1992,21 @@ async function mtTranslate(text, srcCode, tgtCode, terms){
     return String(tt).trim();
   }
 }
-async function applyGlossary(mt, terms){
+function termLang(s, fallback){
+  const langs=[S.srcLang,S.tgtLang];
+  if (!(langs.includes('zh') && langs.includes('en'))) return fallback;
+  return /[\u3400-\u9fff]/.test(s) ? 'zh' : 'en';
+}
+async function applyGlossary(mt, terms, from, to){
+  from=from||S.srcLang; to=to||S.tgtLang;
   for (const tm of terms){
+    if (termLang(tm.tgt, to)!==to) continue;         // counterpart is not in the output language
     if (mt.includes(tm.tgt)) continue;               // already correct
-    let machine=S.termMTCache[tm.src];
+    const key=from+'>'+to+'|'+tm.src;
+    let machine=S.termMTCache[key];
     if (machine===undefined){
-      try{ machine=await mtTranslate(tm.src,S.srcLang,S.tgtLang); }catch(e){ machine=null; }
-      S.termMTCache[tm.src]=machine;
+      try{ machine=await mtTranslate(tm.src,from,to); }catch(e){ machine=null; }
+      S.termMTCache[key]=machine;
     }
     if (machine && machine!==tm.tgt && mt.includes(machine))
       mt=mt.split(machine).join(tm.tgt);             // replace MT rendering with glossary term
@@ -1914,7 +2018,7 @@ async function applyGlossary(mt, terms){
 /* The in-browser bilingual models hear Chinese and English in one stream, so each
    sentence is translated in the direction of the language actually spoken.
    A sentence in the target language is translated back into the source language
-   (glossary substitution applies only in the configured direction). */
+   Terminology pairs apply in both directions. */
 function sentenceLang(text){
   if (!isSherpa()) return S.srcLang;
   const langs=[S.srcLang,S.tgtLang];
@@ -1922,13 +2026,11 @@ function sentenceLang(text){
   const cjk=(text.match(/[\u3400-\u9fff]/g)||[]).length, words=(text.match(/[A-Za-z]+/g)||[]).length;
   return cjk>=words ? 'zh' : 'en';
 }
+function otherLang(l){ return l===S.srcLang ? S.tgtLang : S.srcLang; }
 async function translateText(text){
-  const src=sentenceLang(text);
-  if (src===S.srcLang){
-    const terms=matchTerms(text,S.srcLang);
-    return applyGlossary(await mtTranslate(text,S.srcLang,S.tgtLang,terms), terms);
-  }
-  return mtTranslate(text,src,S.srcLang,[]);
+  const src=sentenceLang(text), tgt=otherLang(src);
+  const terms=matchTerms(text).filter(t=>termLang(t.tgt,tgt)===tgt);
+  return applyGlossary(await mtTranslate(text,src,tgt,terms), terms, src, tgt);
 }
 async function translateSeg(seg){
   try{
