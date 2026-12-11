@@ -242,44 +242,14 @@ summary .ico{width:16px; text-align:center; color:var(--accent); font-size:12px}
     </div>
   </details>
 
-  <!-- Live input source -->
-  <details class="group" open id="grpLive">
-    <summary><span class="ico">🎙</span>Input source (live)<span class="chev">▶</span></summary>
-    <div class="body">
-      <label class="fld" for="liveSource">Live input source</label>
-      <select id="liveSource"></select>
-      <div class="btnGrid">
-        <button id="refreshDevs">↻ Refresh devices</button>
-        <button id="captureGuideBtn">? Capture guide</button>
-        <button id="startCap" class="primary">Start capture</button>
-        <button id="pauseCap">Pause</button>
-        <button id="resumeCap">Resume</button>
-        <button id="stopCap" class="danger">Stop capture</button>
-        <button id="clearLive" class="wide danger">Clear live session</button>
-      </div>
-      <div class="statusLine" id="capStatus">No capture running.</div>
-      <div class="hint">To transcribe sound playing on this computer, choose <b>Computer audio</b> — in the share dialog pick “Entire screen” and tick <b>“Also share system audio”</b> (Windows/ChromeOS). On macOS Chrome cannot capture system audio: use <b>Browser tab</b> capture for tab sound, or a virtual audio device (BlackHole) — see the capture guide.</div>
-    </div>
-  </details>
-
-  <!-- Playback media -->
-  <details class="group" id="grpMedia">
-    <summary><span class="ico">🎬</span>Media file (playback)<span class="chev">▶</span></summary>
-    <div class="body">
-      <div class="dropZone" id="dropZone"><span class="big">⬆</span>Drop a video/audio file here<br>or click to browse</div>
-      <input type="file" id="mediaFile" accept="video/*,audio/*,.mkv,.avi,.flac,.ogg,.m4a" style="display:none">
-      <div id="mediaTag" class="fileTag" style="display:none"><span>🎞</span><span class="nm"></span><button class="x" id="clearMedia" title="Clear media">✕</button></div>
-      <div class="statusLine" id="mediaStatus"></div>
-      <div class="hint">Video: MP4, WebM, MOV (browser-decodable). Audio: MP3, WAV, M4A, AAC, FLAC, OGG. AVI/MKV usually cannot be decoded by browsers — convert to MP4 first.</div>
-    </div>
-  </details>
-
   <!-- Engines -->
   <details class="group" open id="grpEngines">
-    <summary><span class="ico">⚙</span>ASR &amp; MT engines<span class="chev">▶</span></summary>
+    <summary><span class="ico">①</span>ASR &amp; MT engines — initialize first<span class="chev">▶</span></summary>
     <div class="body">
       <label class="fld" for="asrEngine">ASR engine (speech recognition)</label>
       <select id="asrEngine">
+        <option value="sherpa-stream">免 key · 浏览器内流式识别 中英双语（Zipformer）— all sources + files, free, recommended</option>
+        <option value="sherpa-stream-yue">免 key · 浏览器内流式识别 中/粤/英（Paraformer）— all sources + files, free</option>
         <option value="webspeech">Browser Speech (Web Speech API) — live mic, free</option>
         <option value="whisper">Whisper (in-browser, local) — all sources + files, free</option>
         <option value="openai-asr">OpenAI Whisper API — API key</option>
@@ -305,6 +275,7 @@ summary .ico{width:16px; text-align:center; color:var(--accent); font-size:12px}
       </div>
       <label class="fld" for="mtEngine">MT engine (machine translation)</label>
       <select id="mtEngine">
+        <option value="chrome-mt">免 key · Chrome/Edge 内置翻译（本机运行）— free, recommended</option>
         <option value="google">Google Translate (free)</option>
         <option value="mymemory">MyMemory (free)</option>
         <option value="hunyuan-lite">腾讯混元 Lite — FREE model (one-time free API key)</option>
@@ -343,9 +314,41 @@ summary .ico{width:16px; text-align:center; color:var(--accent); font-size:12px}
     </div>
   </details>
 
+  <!-- Live input source -->
+  <details class="group" open id="grpLive">
+    <summary><span class="ico">②</span>Input source (live) — start capture<span class="chev">▶</span></summary>
+    <div class="body">
+      <label class="fld" for="liveSource">Live input source</label>
+      <select id="liveSource"></select>
+      <div class="btnGrid">
+        <button id="refreshDevs">↻ Refresh devices</button>
+        <button id="captureGuideBtn">? Capture guide</button>
+        <button id="startCap" class="primary">Start capture</button>
+        <button id="pauseCap">Pause</button>
+        <button id="resumeCap">Resume</button>
+        <button id="stopCap" class="danger">Stop capture</button>
+        <button id="clearLive" class="wide danger">Clear live session</button>
+      </div>
+      <div class="statusLine" id="capStatus">No capture running.</div>
+      <div class="hint">To transcribe sound playing on this computer, choose <b>Computer audio</b> — in the share dialog pick “Entire screen” and tick <b>“Also share system audio”</b> (Windows/ChromeOS). On macOS Chrome cannot capture system audio: use <b>Browser tab</b> capture for tab sound, or a virtual audio device (BlackHole) — see the capture guide.</div>
+    </div>
+  </details>
+
+  <!-- Playback media -->
+  <details class="group" id="grpMedia">
+    <summary><span class="ico">②</span>Media file (playback) — upload<span class="chev">▶</span></summary>
+    <div class="body">
+      <div class="dropZone" id="dropZone"><span class="big">⬆</span>Drop a video/audio file here<br>or click to browse</div>
+      <input type="file" id="mediaFile" accept="video/*,audio/*,.mkv,.avi,.flac,.ogg,.m4a" style="display:none">
+      <div id="mediaTag" class="fileTag" style="display:none"><span>🎞</span><span class="nm"></span><button class="x" id="clearMedia" title="Clear media">✕</button></div>
+      <div class="statusLine" id="mediaStatus"></div>
+      <div class="hint">Video: MP4, WebM, MOV (browser-decodable). Audio: MP3, WAV, M4A, AAC, FLAC, OGG. AVI/MKV usually cannot be decoded by browsers — convert to MP4 first.</div>
+    </div>
+  </details>
+
   <!-- Processing -->
   <details class="group" open id="grpProc">
-    <summary><span class="ico">▶</span>Processing<span class="chev">▶</span></summary>
+    <summary><span class="ico">③</span>Processing — start ASR + MT<span class="chev">▶</span></summary>
     <div class="body">
       <div class="btnGrid">
         <button id="startProc" class="primary wide">Start ASR + MT processing</button>
@@ -505,7 +508,7 @@ const langBy = c => LANGS.find(l=>l.code===c);
 const S = {
   mode: 'live',                       // 'live' | 'playback'
   srcLang: 'en', tgtLang: 'zh',
-  asrEngine: 'webspeech', mtEngine: 'google', whisperModel: 'base',
+  asrEngine: 'sherpa-stream', mtEngine: 'chrome-mt', whisperModel: 'base',
   ready: { asr:false, mt:false },
   initializing: false,
 
@@ -673,27 +676,123 @@ function matchNumbers(text){
   return out;
 }
 
+/* ---------- bilingual number conversion (万/亿 ↔ thousand/million/billion) ---------- */
+const ZH_DIG={'零':0,'〇':0,'一':1,'二':2,'两':2,'三':3,'四':4,'五':5,'六':6,'七':7,'八':8,'九':9};
+const ZH_UNIT={'十':10,'百':100,'千':1000};
+function zhNumeral(str){
+  const dec=str.match(/^(.*?)点([零〇一二两三四五六七八九]+)(万亿|亿|万)?$/);
+  if (dec){ const a=dec[1]?zhNumeral(dec[1]):0; if(a==null) return null;
+    let d=''; for (const ch of dec[2]) d+=ZH_DIG[ch];
+    return parseFloat(a+'.'+d)*({'万亿':1e12,'亿':1e8,'万':1e4}[dec[3]]||1); }
+  const ip=str, fp='';
+  let total=0, section=0, num=0, seen=false;
+  for (const ch of ip){
+    if (ch in ZH_DIG){ num=ZH_DIG[ch]; seen=true; }
+    else if (ch in ZH_UNIT){ section+=(num||1)*ZH_UNIT[ch]; num=0; seen=true; }
+    else if (ch==='万'){ total+=(section+num)*1e4; section=num=0; }
+    else if (ch==='亿'){ total=(total+section+num)*1e8; section=num=0; }
+    else return null;
+  }
+  let v=total+section+num;
+  if (fp){ let d=''; for (const ch of fp){ if(!(ch in ZH_DIG)) return null; d+=ZH_DIG[ch]; } v=parseFloat(v+'.'+d); }
+  return seen||fp ? v : null;
+}
+const EN_SMALL={zero:0,one:1,two:2,three:3,four:4,five:5,six:6,seven:7,eight:8,nine:9,ten:10,eleven:11,twelve:12,thirteen:13,fourteen:14,fifteen:15,sixteen:16,seventeen:17,eighteen:18,nineteen:19,twenty:20,thirty:30,forty:40,fifty:50,sixty:60,seventy:70,eighty:80,ninety:90,dozen:12};
+const EN_SCALE={thousand:1e3,million:1e6,billion:1e9,trillion:1e12};
+function enWords(str){
+  let total=0, cur=0, any=false;
+  for (const w of str.toLowerCase().split(/[\s-]+/).filter(Boolean)){
+    if (w==='and'||w==='a') continue;
+    if (w in EN_SMALL){ cur+=EN_SMALL[w]; any=true; }
+    else if (w==='hundred'){ cur=(cur||1)*100; any=true; }
+    else if (w in EN_SCALE){ total+=(cur||1)*EN_SCALE[w]; cur=0; any=true; }
+    else return null;                       // ordinals etc.
+  }
+  return any ? total+cur : null;
+}
+const CURRENCIES=[
+  {re:/\$|US\$|USD|美元|dollars?/i, en:v=>'$'+v, zh:v=>v+'美元'},
+  {re:/￥|¥|RMB|CNY|人民币|元|块|yuan/i, en:v=>v+' yuan', zh:v=>v+'元'},
+  {re:/€|EUR|欧元|euros?/i, en:v=>'€'+v, zh:v=>v+'欧元'},
+  {re:/£|GBP|英镑|pounds?/i, en:v=>'£'+v, zh:v=>v+'英镑'}
+];
+const trimNum=x=>String(Number(x.toFixed(4)));
+function fmtEnNum(v){
+  if (v>=1e12) return trimNum(v/1e12)+' trillion';
+  if (v>=1e9)  return trimNum(v/1e9)+' billion';
+  if (v>=1e6)  return trimNum(v/1e6)+' million';
+  return v.toLocaleString('en-US',{maximumFractionDigits:4});
+}
+function fmtZhNum(v){
+  if (v>=1e12) return trimNum(v/1e12)+'万亿';
+  if (v>=1e8)  return trimNum(v/1e8)+'亿';
+  if (v>=1e4)  return trimNum(v/1e4)+'万';
+  return trimNum(v);
+}
+// Returns the number written the other language's way, or null when there is nothing useful to add.
+function convertNumber(text){
+  const t=text.trim();
+  if (/年|月|日|号|\b(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)/i.test(t)) return null;   // dates
+  if (/\d\s*(?:[-–—~〜]|到|至)\s*\d|[零一二两三四五六七八九十](?:到|至)[零一二两三四五六七八九十]/.test(t)) return null;  // ranges
+  const zhSrc=/[㐀-鿿]/.test(t.replace(/万|亿|元|美元|欧元|英镑|人民币|块/g,'').replace(/[零〇一二两三四五六七八九十百千点]/g,'x')) || /[零〇一二两三四五六七八九十百千万亿]/.test(t);
+  const pct=/%|％|percent|per cent|个百分点|百分之|percentage point/i.test(t);
+  const pts=/个百分点|percentage points?/i.test(t);
+  const cur=CURRENCIES.find(c=>c.re.test(t));
+  let body=t.replace(/个百分点|百分之|percentage points?|percent|per cent|[%％]/gi,' ');
+  if (cur) body=body.replace(new RegExp(cur.re.source,'gi'),' ');
+  body=body.trim();
+  let v=null, scaled=false;
+  const m=body.match(/(\d[\d,，]*(?:[.．]\d+)?)/);
+  if (m){
+    v=parseFloat(m[1].replace(/[,，]/g,'').replace('．','.'));
+    const rest=body.slice(m.index+m[1].length).trim().toLowerCase();
+    const sc={'万亿':1e12,'亿':1e8,'万':1e4,'千':1e3,trillion:1e12,billion:1e9,million:1e6,thousand:1e3}[(rest.match(/^(万亿|亿|万|千|trillion|billion|million|thousand)/)||[])[1]];
+    if (sc){ v*=sc; scaled=true; }
+  } else if (/[零〇一二两三四五六七八九十百千万亿]/.test(body)){
+    v=zhNumeral(body.replace(/\s+/g,'')); scaled=/[万亿]/.test(body);
+  } else {
+    v=enWords(body); scaled=/thousand|million|billion|trillion/i.test(body);
+  }
+  if (v==null || isNaN(v)) return null;
+  const toZh=!zhSrc;
+  let out;
+  if (pts) out = toZh ? trimNum(v)+'个百分点' : trimNum(v)+' percentage points';
+  else if (pct) out = trimNum(v)+'%';
+  else {
+    const n = toZh ? fmtZhNum(v) : fmtEnNum(v);
+    out = cur ? (toZh ? cur.zh(n) : cur.en(n)) : n;
+  }
+  const plain=s=>s.replace(/[\s,，]/g,'').toLowerCase();
+  if (plain(out)===plain(t)) return null;
+  if (!pct && !cur && !scaled && v<1e4 && /^\d/.test(t)) return null;   // "9" = "9": nothing to add
+  return out;
+}
+
 /* =====================================================================
    TERMINOLOGY MATCHING — longest term wins, whole term = one block
    ===================================================================== */
-function matchTerms(text, langCode){
-  const out=[]; if (!S.terms.length) return out;
-  const isEn = langCode==='en';
-  const hay = isEn ? text.toLowerCase() : text;
-  for (const tm of S.terms){                       // S.terms is sorted longest-first
-    const needleRaw = (langCode===S.srcLang) ? tm.src : tm.tgt;
-    if (!needleRaw) continue;
-    const needle = isEn ? needleRaw.toLowerCase() : needleRaw;
+/* Each uploaded pair works in both directions: whichever side appears in the text
+   is matched, and the other side is its counterpart (src = side found, tgt = other side). */
+const hasLatin = s => /[a-z0-9]/i.test(s);
+function matchTerms(text){
+  const out=[]; if (!S.terms.length || !text) return out;
+  const low = text.toLowerCase();
+  const cands=[];
+  for (const tm of S.terms) for (const [found,other] of [[tm.src,tm.tgt],[tm.tgt,tm.src]]) if (found) cands.push({found,other,pair:tm});
+  cands.sort((a,b)=>b.found.length-a.found.length);   // longest term wins
+  for (const c of cands){
+    const latin = hasLatin(c.found);
+    const hay = latin ? low : text, needle = latin ? c.found.toLowerCase() : c.found;
     let from=0;
     while (true){
       const i = hay.indexOf(needle, from);
       if (i<0) break;
       const end=i+needle.length;
-      // word boundaries for English terms
-      const okL = !isEn || i===0 || !/[a-z0-9]/i.test(hay[i-1]);
-      const okR = !isEn || end>=hay.length || !/[a-z0-9]/i.test(hay[end]);
+      // word boundaries for Latin-script terms
+      const okL = !latin || i===0 || !/[a-z0-9]/i.test(hay[i-1]) || !/[a-z0-9]/i.test(needle[0]);
+      const okR = !latin || end>=hay.length || !/[a-z0-9]/i.test(hay[end]) || !/[a-z0-9]/i.test(needle[needle.length-1]);
       if (okL && okR && !out.some(r=>i<r.end && end>r.start))
-        out.push({start:i, end, text:text.slice(i,end), type:'term', src:tm.src, tgt:tm.tgt});
+        out.push({start:i, end, text:text.slice(i,end), type:'term', src:c.found, tgt:c.other, pairSrc:c.pair.src, pairTgt:c.pair.tgt});
       from=i+1;
     }
   }
@@ -701,8 +800,8 @@ function matchTerms(text, langCode){
 }
 
 /* ---------- combine term + number ranges (terms take priority) ---------- */
-function findRanges(text, langCode){
-  const terms = matchTerms(text, langCode);
+function findRanges(text){
+  const terms = matchTerms(text);
   const nums  = matchNumbers(text).filter(n => !terms.some(t => n.start<t.end && n.end>t.start));
   // dedupe/merge overlapping numbers: keep longest
   nums.sort((a,b)=> a.start-b.start || (b.end-b.start)-(a.end-a.start));
@@ -748,7 +847,7 @@ const PHRASE_BREAK = /[,;:.!?，。；：！？、—]/;
 
 function buildSegHTML(text, lang){
   // returns { html, numbers[], terms[], units:{word,phrase} }
-  const ranges = findRanges(text, lang);
+  const ranges = findRanges(text);
   let html='', pos=0, wordIdx=0, phraseIdx=0;
   const numbers=[], terms=[];
   const push = (tokText, cls, extra)=>{
@@ -759,7 +858,7 @@ function buildSegHTML(text, lang){
   for (const r of ranges){
     if (r.start>pos) for (const t of tokenizeGap(text.slice(pos,r.start), lang)){ if (t.trim()==='') { html+=esc(t); continue; } push(t); }
     if (r.type==='num'){ numbers.push(r.text); push(r.text,'num'); }
-    else { terms.push({src:r.src, tgt:r.tgt, matched:r.text}); push(r.text,'term',' title="'+esc(r.src+' → '+r.tgt)+'"'); }
+    else { terms.push({src:r.src, tgt:r.tgt, matched:r.text, pairSrc:r.pairSrc, pairTgt:r.pairTgt}); push(r.text,'term',' title="'+esc(r.src+' ⇄ '+r.tgt)+'"'); }
     pos=r.end;
   }
   if (pos<text.length) for (const t of tokenizeGap(text.slice(pos), lang)){ if (t.trim()===''){ html+=esc(t); continue; } push(t); }
@@ -785,17 +884,17 @@ function renderSeg(seg, opts){
 
   if (seg.status!=='final'){
     // partial: plain in-place text update (minimal jumping), highlight terms/numbers where feasible
-    const b = buildSegHTML(seg.srcText, S.srcLang);
+    const b = buildSegHTML(seg.srcText, sentenceLang(seg.srcText));
     srcCell.querySelector('.segtext').innerHTML = b.html || '<span style="opacity:.5">…</span>';
     mtCell.querySelector('.segtext').innerHTML = seg.mtText ? esc(seg.mtText) : '';
   } else {
-    const bs = buildSegHTML(seg.srcText, S.srcLang);
+    const bs = buildSegHTML(seg.srcText, sentenceLang(seg.srcText));
     seg.numbers=bs.numbers; seg.terms=bs.terms; seg.srcUnits=bs.units;
     srcCell.querySelector('.segtext').innerHTML = bs.html;
     if (seg.numbers.length && seg.tNumDetect==null) seg.tNumDetect = nowT();
     if (seg.terms.length && seg.tTermDetect==null) seg.tTermDetect = nowT();
     if (seg.mtText){
-      const bm = buildSegHTML(seg.mtText, S.tgtLang);
+      const bm = buildSegHTML(seg.mtText, otherLang(sentenceLang(seg.srcText)));
       seg.mtNumbers=bm.numbers; seg.mtTerms=bm.terms; seg.mtUnits=bm.units;
       mtCell.querySelector('.segtext').innerHTML = bm.html;
     } else {
@@ -850,8 +949,8 @@ function addSupportChips(seg){
     while (E.supportChips.children.length>60) E.supportChips.removeChild(E.supportChips.firstChild);
     E.supportChips.scrollLeft=E.supportChips.scrollWidth;
   };
-  seg.numbers.forEach(n=>mk('num',n,'Number detected in ASR'));
-  seg.terms.forEach(t=>mk('term',t.src+' → '+t.tgt,'Terminology match'));
+  seg.numbers.forEach(n=>{ const c=convertNumber(n); mk('num', c ? n+' = '+c : n, 'Number detected in ASR'); });
+  seg.terms.forEach(t=>mk('term',t.src+' ⇄ '+t.tgt,'Terminology pair ('+t.pairSrc+' ⇄ '+t.pairTgt+')'));
 }
 function flashRow(row){
   row.style.transition='background .5s'; row.style.background='rgba(77,163,255,.18)';
@@ -892,19 +991,37 @@ E.fontSize.oninput=e=>{ document.documentElement.style.setProperty('--font-panel
    ===================================================================== */
 function setTerms(pairs, fileName){
   S.terms = pairs.filter(p=>p.src && p.tgt)
-                 .map(p=>({src:String(p.src).trim(), tgt:String(p.tgt).trim()}))
+                 .map(p=>({src:String(p.src).replace(/[\uFEFF\u0000]/g,'').trim(), tgt:String(p.tgt).replace(/[\uFEFF\u0000]/g,'').trim()}))
                  .filter(p=>p.src && p.tgt)
                  .sort((a,b)=>b.src.length-a.src.length);   // longest first
   S.termFileName=fileName||null;
   S.termMTCache={};
   if (S.terms.length){
     E.termTag.style.display='flex'; E.termTag.querySelector('.nm').textContent=fileName;
-    setStatus(E.termStatus, S.terms.length+' term pairs loaded. Applies to new ASR/MT output; reprocess to apply to existing output.', 'ok');
+    setStatus(E.termStatus, S.terms.length+' term pairs loaded (e.g. '+S.terms[S.terms.length-1].src+' ⇄ '+S.terms[S.terms.length-1].tgt+'). Matched in both languages.', 'ok');
+    rehighlightSegments();
   } else {
     E.termTag.style.display='none';
     setStatus(E.termStatus, fileName ? 'No valid term pairs found in the file. Check the format (source, target per line/row).' : 'No terminology loaded.', fileName?'err':'');
   }
   logEvent('terminology-loaded',{file:fileName, count:S.terms.length});
+}
+/* Windows tools save term lists as UTF-8, UTF-16 ("Unicode text") or GBK (ANSI on
+   Chinese Windows); decode whichever it is so the terms actually match. */
+function decodeTermText(bytes){
+  if (bytes[0]===0xFF && bytes[1]===0xFE) return new TextDecoder('utf-16le').decode(bytes);
+  if (bytes[0]===0xFE && bytes[1]===0xFF) return new TextDecoder('utf-16be').decode(bytes);
+  if (bytes.length>3 && bytes[1]===0 && bytes[3]===0) return new TextDecoder('utf-16le').decode(bytes);
+  try{ return new TextDecoder('utf-8',{fatal:true}).decode(bytes); }
+  catch(e){ try{ return new TextDecoder('gb18030').decode(bytes); }catch(_){ return new TextDecoder('utf-8').decode(bytes); } }
+}
+/* Re-highlight rows already on screen and add their chips, so a list loaded mid-session takes effect at once. */
+function rehighlightSegments(){
+  for (const seg of S.segments){
+    if (!seg.row || seg.status!=='final') continue;
+    seg._chipsAdded=false;
+    renderSeg(seg);
+  }
 }
 async function loadTermFile(file){
   try{
@@ -916,7 +1033,7 @@ async function loadTermFile(file){
       const rows=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], {header:1});
       pairs=rows.map(r=>({src:r[0], tgt:r[1]}));
     } else {
-      const txt=await file.text();
+      const txt=decodeTermText(new Uint8Array(await file.arrayBuffer()));
       pairs=txt.split(/\r?\n/).map(line=>{
         const parts=line.split(/\t|,|，|→/).map(s=>s.trim()).filter(Boolean);
         return {src:parts[0], tgt:parts[1]};
@@ -973,7 +1090,8 @@ function exportMeta(){
     tool:'CAI Workspace', version:'1.0', exportedAt:new Date().toISOString(),
     operatingMode:S.mode,
     sourceLanguage:langBy(S.srcLang).name, targetLanguage:langBy(S.tgtLang).name,
-    asrEngine: S.asrEngine==='whisper' ? 'Whisper (in-browser, model: '+S.whisperModel+')'
+    asrEngine: isSherpa() ? SHERPA_MODELS[S.asrEngine].name
+             : S.asrEngine==='whisper' ? 'Whisper (in-browser, model: '+S.whisperModel+')'
              : S.asrEngine==='webspeech' ? 'Web Speech API'
              : (ASR_PROVIDERS[S.asrEngine] ? ASR_PROVIDERS[S.asrEngine].name : S.asrEngine),
     mtEngine: MT_PROVIDERS[S.mtEngine] ? MT_PROVIDERS[S.mtEngine].name : S.mtEngine,
@@ -1238,18 +1356,32 @@ async function startCapture(){
       const srcNode=ctx.createMediaStreamSource(stream);
       cap.analyser=ctx.createAnalyser(); cap.analyser.fftSize=2048;
       srcNode.connect(cap.analyser);
-      const proc=ctx.createScriptProcessor(4096,1,1); cap.proc=proc;
-      srcNode.connect(proc);
-      const mute=ctx.createGain(); mute.gain.value=0; proc.connect(mute); mute.connect(ctx.destination);
       const needRs = ctx.sampleRate!==SR16;
-      proc.onaudioprocess=ev=>{
+      const down = needRs ? makeDownsampler(ctx.sampleRate) : null;
+      const onAudio=data=>{
         if (cap.paused) return;
-        const data=ev.inputBuffer.getChannelData(0);
         let sum=0; for(let i=0;i<data.length;i+=8) sum+=data[i]*data[i];
         if (Math.sqrt(sum/(data.length/8))>0.008) cap.lastVoice=performance.now();
-        if (S.processing && (S.asrEngine==='whisper' || isCloudASR()))
-          liveSeg.push(needRs?downsampleTo16k(data,ctx.sampleRate):data.slice(), liveT());
+        if (S.processing && isSherpa())
+          sherpaPush(down?down(data):data);
+        else if (S.processing && (S.asrEngine==='whisper' || isCloudASR()))
+          liveSeg.push(down?down(data):data, liveT());
       };
+      // AudioWorklet runs on the audio thread and queues every sample, so a busy page never
+      // drops audio (ScriptProcessor silently loses buffers when the page is busy redrawing).
+      let worklet=null;
+      try{
+        await ctx.audioWorklet.addModule(URL.createObjectURL(new Blob([TAP_WORKLET],{type:'text/javascript'})));
+        worklet=new AudioWorkletNode(ctx,'cai-tap');
+        worklet.port.onmessage=ev=>onAudio(ev.data);
+        srcNode.connect(worklet); cap.proc=worklet;
+      }catch(e){
+        diag('AudioWorklet unavailable, using ScriptProcessor: '+(e.message||e));
+        const proc=ctx.createScriptProcessor(4096,1,1); cap.proc=proc;
+        srcNode.connect(proc);
+        const mute=ctx.createGain(); mute.gain.value=0; proc.connect(mute); mute.connect(ctx.destination);
+        proc.onaudioprocess=ev=>onAudio(ev.inputBuffer.getChannelData(0).slice());
+      }
     }
     if (kind==='display' || kind==='sysaudio'){
       const vt=stream.getVideoTracks()[0];
@@ -1344,6 +1476,23 @@ function drawScope(buf){
     x===0?g.moveTo(x,y):g.lineTo(x,y);
   }
   g.stroke();
+}
+const TAP_WORKLET=`class Tap extends AudioWorkletProcessor{
+  constructor(){ super(); this.buf=new Float32Array(2048); this.n=0; }
+  process(inputs){ const ch=inputs[0]&&inputs[0][0]; if(!ch) return true;
+    for (let i=0;i<ch.length;i++){ this.buf[this.n++]=ch[i]; if(this.n===this.buf.length){ this.port.postMessage(this.buf); this.buf=new Float32Array(2048); this.n=0; } }
+    return true; } }
+registerProcessor('cai-tap',Tap);`;
+// Streaming box-filter downsampler (averages each output sample's window, keeps the remainder between chunks).
+function makeDownsampler(fromRate){
+  const ratio=fromRate/SR16; let carry=new Float32Array(0);
+  return input=>{
+    const data=new Float32Array(carry.length+input.length); data.set(carry); data.set(input,carry.length);
+    const n=Math.floor(data.length/ratio), out=new Float32Array(n);
+    for (let i=0;i<n;i++){ const a=Math.floor(i*ratio), b=Math.min(data.length,Math.floor((i+1)*ratio));
+      let sum=0; for (let j=a;j<b;j++) sum+=data[j]; out[i]=sum/Math.max(1,b-a); }
+    carry=data.slice(Math.floor(n*ratio)); return out;
+  };
 }
 function downsampleTo16k(data, fromRate){
   const ratio=fromRate/SR16, n=Math.floor(data.length/ratio), out=new Float32Array(n);
@@ -1623,9 +1772,160 @@ function stopWebSpeech(){ if (rec){ try{rec.onend=null; rec.onresult=null; rec.s
     curPartial=null; } }
 
 /* =====================================================================
+   FREE IN-BROWSER STREAMING ASR (sherpa-onnx WebAssembly, no key, no server)
+   The runtime + model are the official sherpa-onnx streaming builds, hosted as
+   Hugging Face Spaces under Mois-S. They download once, then the browser caches
+   them; audio never leaves the computer.
+   ===================================================================== */
+const SHERPA_MODELS={
+  'sherpa-stream':     {name:'In-browser streaming ASR, Chinese + English (Zipformer)', space:'Mois-S/web-assembly-asr-sherpa-onnx-zh-en', type:'transducer', mb:200},
+  'sherpa-stream-yue': {name:'In-browser streaming ASR, Chinese/Cantonese/English (Paraformer)', space:'Mois-S/web-assembly-asr-sherpa-onnx-zh-cantonese-en-paraformer', type:'paraformer', mb:240}
+};
+const SH={ loaded:null, rec:null, stream:null, seg:null };
+function sherpaLoadScript(url){
+  return fetch(url).then(r=>{ if(!r.ok) throw new Error('HTTP '+r.status+' for '+url.split('/').pop()); return r.text(); })
+    .then(t=>new Promise((res,rej)=>{
+      const el=document.createElement('script');
+      el.src=URL.createObjectURL(new Blob([t],{type:'text/javascript'}));
+      el.onload=res; el.onerror=()=>rej(new Error('could not run '+url.split('/').pop()));
+      document.head.appendChild(el);
+    }));
+}
+async function sherpaInit(onProgress){
+  const m=SHERPA_MODELS[S.asrEngine];
+  if (SH.loaded===S.asrEngine && SH.rec) return;
+  if (SH.loaded) throw new Error('Another in-browser speech model is already loaded. Reload the page to switch models.');
+  const base='https://huggingface.co/spaces/'+m.space+'/resolve/main/';
+  try{ await sherpaLoadScript(base+'sherpa-onnx-asr.js'); }
+  catch(e){ throw new Error('Could not download the in-browser speech model from Hugging Face ('+friendly(e)+')'); }
+  await new Promise((resolve,reject)=>{
+    // Fail clearly if the model download stops making progress for 90 s.
+    let last=Date.now(), lastPct=-1;
+    const watchdog=setInterval(()=>{ if (Date.now()-last>90000){ clearInterval(watchdog);
+      reject(new Error('the speech-model download stalled at '+Math.round(Math.max(0,lastPct))+'% (no progress for 90 s). Check the connection to huggingface.co and press “Initialize engines” again; finished parts are not cached, so a reload may be needed')); } },5000);
+    window.Module={
+      locateFile:p=>base+p,
+      setStatus:t=>{ const g=t&&t.match(/\((\d+(?:\.\d+)?)\/(\d+(?:\.\d+)?)\)/);
+        if(g){ const pct=+g[1]/+g[2]*100; if(pct!==lastPct){ lastPct=pct; last=Date.now(); } if(onProgress) onProgress(pct); } },
+      print:()=>{}, printErr:t=>console.warn('[sherpa]',t),
+      onAbort:w=>{ clearInterval(watchdog); reject(new Error('speech runtime aborted: '+w)); },
+      onRuntimeInitialized:()=>{ clearInterval(watchdog); resolve(); }
+    };
+    sherpaLoadScript(base+'sherpa-onnx-wasm-main-asr.js').catch(e=>{ clearInterval(watchdog); reject(e); });
+  });
+  SH.loaded=S.asrEngine;
+  const M=window.Module, empty={transducer:{encoder:'',decoder:'',joiner:''},paraformer:{encoder:'',decoder:''},zipformer2Ctc:{model:''},nemoCtc:{model:''},toneCtc:{model:''}};
+  if (m.type==='paraformer') empty.paraformer={encoder:'./encoder.onnx',decoder:'./decoder.onnx'};
+  else empty.transducer={encoder:'./encoder.onnx',decoder:'./decoder.onnx',joiner:'./joiner.onnx'};
+  // A sentence ends after 0.8 s of silence (the stock demo waits 1.2 s).
+  const config={featConfig:{sampleRate:SR16,featureDim:80},
+    modelConfig:{...empty,tokens:'./tokens.txt',numThreads:1,provider:'cpu',debug:0,modelType:'',modelingUnit:'cjkchar',bpeVocab:''},
+    decodingMethod:'greedy_search',maxActivePaths:4,enableEndpoint:1,
+    rule1MinTrailingSilence:2.4,rule2MinTrailingSilence:0.8,rule3MinUtteranceLength:20,
+    hotwordsFile:'',hotwordsScore:1.5,ctcFstDecoderConfig:{graph:'',maxActive:3000},ruleFsts:'',ruleFars:''};
+  try{ SH.rec=createOnlineRecognizer(M,config); }
+  catch(e){ diag('Custom speech-model settings rejected ('+friendly(e)+'); using the model defaults','err'); SH.rec=createOnlineRecognizer(M); }
+  SH.stream=SH.rec.createStream();
+  diag('In-browser speech model ready: '+m.name);
+}
+// Some models write English in capitals ("GOOD MORNING"); make it readable.
+function sherpaTidy(t){
+  t=(t||'').trim();
+  const letters=t.replace(/[^A-Za-z]/g,'');
+  if (letters.length>3 && letters===letters.toUpperCase())
+    t=t.toLowerCase().replace(/(^|[.!?]\s+)([a-z])/g,(x,a,b)=>a+b.toUpperCase()).replace(/\bi\b/g,'I');
+  return t;
+}
+function sherpaReset(){ if (SH.rec && SH.stream) SH.rec.reset(SH.stream); SH.seg=null; }
+function sherpaFinal(seg){
+  const txt=cleanASR(seg.srcText);
+  if (!txt){ if (seg.row) seg.row.remove(); S.segments=S.segments.filter(x=>x!==seg); return; }
+  seg.srcText=txt; seg.status='final';
+  seg.tEnd=seg.lastPartialT||liveT(); seg.tFinal=liveT();
+  if (seg.tFirstPartial==null) seg.tFirstPartial=seg.tFinal;
+  S.latWindow.push(Math.max(0,seg.tFinal-seg.tEnd));
+  renderSeg(seg,{revealNew:true});
+  translateSeg(seg);
+}
+// Live mode: feed 16 kHz audio; text appears while speaking, a row is finalized at each sentence end.
+function sherpaPush(chunk){
+  if (!SH.rec) return;
+  SH.stream.acceptWaveform(SR16,chunk);
+  while (SH.rec.isReady(SH.stream)) SH.rec.decode(SH.stream);
+  const txt=sherpaTidy(SH.rec.getResult(SH.stream).text);
+  if (txt){
+    if (!SH.seg){ SH.seg=newSegment({tStart:Math.max(0,liveT()-chunk.length/SR16)}); SH.seg.tFirstPartial=liveT(); }
+    if (txt!==SH.seg.srcText){
+      SH.seg.srcText=txt; SH.seg.lastPartialT=liveT();
+      if (SH.seg.partials.length<80) SH.seg.partials.push({t:round3(liveT()),text:txt});
+      renderSeg(SH.seg);
+    }
+  }
+  if (SH.rec.isEndpoint(SH.stream)){
+    const seg=SH.seg; SH.rec.reset(SH.stream); SH.seg=null;
+    if (seg) sherpaFinal(seg);
+  }
+}
+// Stopping: flush the last words and finalize the open row.
+function sherpaFinish(){
+  if (!SH.rec) return;
+  if (SH.seg){
+    SH.stream.acceptWaveform(SR16,new Float32Array(Math.round(SR16*0.66)));
+    while (SH.rec.isReady(SH.stream)) SH.rec.decode(SH.stream);
+    const txt=sherpaTidy(SH.rec.getResult(SH.stream).text); if (txt) SH.seg.srcText=txt;
+    const seg=SH.seg; SH.seg=null; sherpaFinal(seg);
+  }
+  SH.rec.reset(SH.stream);
+}
+// Playback mode: transcribe one speech segment with a fresh stream.
+async function sherpaTranscribe(audio){
+  if (!SH.rec) throw new Error('In-browser speech model is not loaded — press “Initialize engines”.');
+  const st=SH.rec.createStream();
+  try{
+    st.acceptWaveform(SR16,audio);
+    st.acceptWaveform(SR16,new Float32Array(Math.round(SR16*0.66)));
+    if (typeof st.inputFinished==='function') st.inputFinished();
+    while (SH.rec.isReady(st)) SH.rec.decode(st);
+    const text=sherpaTidy(SH.rec.getResult(st).text);
+    await new Promise(r=>setTimeout(r,0));   // let the page repaint between segments
+    return { text, chunks:null };
+  } finally { if (typeof st.free==='function') st.free(); }
+}
+
+/* ---------- Chrome / Edge built-in translator (on-device, no key) ---------- */
+const CMT={};   // 'en-zh' -> Translator
+// Some Chromium-based browsers expose the Translator API but never answer; don't hang on them.
+function withTimeout(promise,ms,what){
+  return Promise.race([promise,new Promise((_,rej)=>setTimeout(()=>rej(new Error(what+' did not respond within '+Math.round(ms/1000)+' s')),ms))]);
+}
+async function chromeMtInit(src,tgt){
+  if (!('Translator' in self)) throw new Error('this browser has no built-in Translator API');
+  const key=src+'-'+tgt;
+  if (CMT[key]) return CMT[key];
+  setStatus(E.initStatus,'Preparing the built-in translator…','busy');
+  const pair={sourceLanguage:src,targetLanguage:tgt};
+  const av=await withTimeout(Translator.availability(pair),8000,'the built-in translator');
+  if (av==='unavailable') throw new Error('the built-in translator does not support '+src+'→'+tgt);
+  // A first-time language-pack download can take a while; allow longer once it reports progress.
+  let progressed=false;
+  const create=Translator.create({...pair, monitor(m){ m.addEventListener('downloadprogress',e=>{
+    progressed=true;
+    const p=e.loaded<=1?e.loaded*100:e.loaded/(e.total||1)*100;
+    setStatus(E.initStatus,'Downloading the built-in translator language pack: '+Math.round(p)+'%','busy'); }); }});
+  CMT[key]=await withTimeout(create,20000,'the built-in translator').catch(e=>{ if(progressed) return create; throw e; });
+  diag('Chrome built-in translator ready: '+src+'→'+tgt);
+  return CMT[key];
+}
+async function chromeTranslate(text,src,tgt){
+  const tr=CMT[src+'-'+tgt] || await chromeMtInit(src,tgt);
+  return String(await tr.translate(text)).trim();
+}
+
+/* =====================================================================
    ENGINE CATALOGS — bring-your-own-key providers (OpenAI-compatible APIs)
    ===================================================================== */
 const MT_PROVIDERS={
+  'chrome-mt':{name:'Chrome built-in translator (on-device)'},
   google:{name:'Google Translate (free endpoint)'},
   mymemory:{name:'MyMemory (free)'},
   'hunyuan-lite':{name:'腾讯混元 Lite (hunyuan-lite, free model)', base:'https://api.hunyuan.cloud.tencent.com/v1', model:'hunyuan-lite'},
@@ -1643,7 +1943,8 @@ const ASR_PROVIDERS={
   'custom-asr':{name:'Custom OpenAI-compatible ASR', base:'', model:'whisper-1', verbose:false}
 };
 const isCloudASR=()=>!!ASR_PROVIDERS[S.asrEngine];
-const isLlmMT=()=>S.mtEngine!=='google' && S.mtEngine!=='mymemory';
+const isLlmMT=()=>!['google','mymemory','chrome-mt'].includes(S.mtEngine);
+const isSherpa=()=>!!SHERPA_MODELS[S.asrEngine];
 
 /* key/model/base-URL config, stored only in this browser */
 const KEYS=(()=>{ try{ return JSON.parse(localStorage.getItem('cai_engine_cfg')||'{}'); }catch(e){ return {}; } })();
@@ -1693,7 +1994,7 @@ async function cloudTranscribe(audio){
   return { text:((j&&j.text)||'').trim(), chunks };
 }
 /* unified ASR dispatch for the playback pipeline */
-function asrTranscribe(audio){ return isCloudASR()? cloudTranscribe(audio) : whisperTranscribe(audio); }
+function asrTranscribe(audio){ return isSherpa()? sherpaTranscribe(audio) : isCloudASR()? cloudTranscribe(audio) : whisperTranscribe(audio); }
 
 /* ---------- LLM-based MT (chat completions, glossary injected into prompt) ---------- */
 async function llmTranslate(text, srcCode, tgtCode, terms){
@@ -1722,6 +2023,7 @@ async function llmTranslate(text, srcCode, tgtCode, terms){
    ===================================================================== */
 async function mtTranslate(text, srcCode, tgtCode, terms){
   const s=langBy(srcCode), t=langBy(tgtCode);
+  if (S.mtEngine==='chrome-mt') return chromeTranslate(text, srcCode, tgtCode);
   if (isLlmMT()) return llmTranslate(text, srcCode, tgtCode, terms);
   if (S.mtEngine==='google'){
     const r=await fetch('https://translate.googleapis.com/translate_a/single?client=gtx&sl='+s.g+'&tl='+t.g+'&dt=t&q='+encodeURIComponent(text));
@@ -1737,13 +2039,21 @@ async function mtTranslate(text, srcCode, tgtCode, terms){
     return String(tt).trim();
   }
 }
-async function applyGlossary(mt, terms){
+function termLang(s, fallback){
+  const langs=[S.srcLang,S.tgtLang];
+  if (!(langs.includes('zh') && langs.includes('en'))) return fallback;
+  return /[\u3400-\u9fff]/.test(s) ? 'zh' : 'en';
+}
+async function applyGlossary(mt, terms, from, to){
+  from=from||S.srcLang; to=to||S.tgtLang;
   for (const tm of terms){
+    if (termLang(tm.tgt, to)!==to) continue;         // counterpart is not in the output language
     if (mt.includes(tm.tgt)) continue;               // already correct
-    let machine=S.termMTCache[tm.src];
+    const key=from+'>'+to+'|'+tm.src;
+    let machine=S.termMTCache[key];
     if (machine===undefined){
-      try{ machine=await mtTranslate(tm.src,S.srcLang,S.tgtLang); }catch(e){ machine=null; }
-      S.termMTCache[tm.src]=machine;
+      try{ machine=await mtTranslate(tm.src,from,to); }catch(e){ machine=null; }
+      S.termMTCache[key]=machine;
     }
     if (machine && machine!==tm.tgt && mt.includes(machine))
       mt=mt.split(machine).join(tm.tgt);             // replace MT rendering with glossary term
@@ -1752,11 +2062,26 @@ async function applyGlossary(mt, terms){
   }
   return mt;
 }
+/* The in-browser bilingual models hear Chinese and English in one stream, so each
+   sentence is translated in the direction of the language actually spoken.
+   A sentence in the target language is translated back into the source language
+   Terminology pairs apply in both directions. */
+function sentenceLang(text){
+  if (!isSherpa()) return S.srcLang;
+  const langs=[S.srcLang,S.tgtLang];
+  if (!(langs.includes('zh') && langs.includes('en'))) return S.srcLang;
+  const cjk=(text.match(/[\u3400-\u9fff]/g)||[]).length, words=(text.match(/[A-Za-z]+/g)||[]).length;
+  return cjk>=words ? 'zh' : 'en';
+}
+function otherLang(l){ return l===S.srcLang ? S.tgtLang : S.srcLang; }
+async function translateText(text){
+  const src=sentenceLang(text), tgt=otherLang(src);
+  const terms=matchTerms(text).filter(t=>termLang(t.tgt,tgt)===tgt);
+  return applyGlossary(await mtTranslate(text,src,tgt,terms), terms, src, tgt);
+}
 async function translateSeg(seg){
   try{
-    const terms=matchTerms(seg.srcText,S.srcLang);
-    let mt=await mtTranslate(seg.srcText,S.srcLang,S.tgtLang,terms);
-    mt=await applyGlossary(mt,terms);
+    const mt=await translateText(seg.srcText);
     seg.mtText=mt;
     if (seg.timeline==='live-session'){ seg.tMT=liveT(); renderSeg(seg,{revealNew:true,mtOnly:true}); }
   }catch(err){
@@ -1774,8 +2099,22 @@ async function initEngines(){
   hideBanner();
   diag('Initializing engines: ASR='+S.asrEngine+(S.asrEngine==='whisper'?' ('+S.whisperModel+')':'')+', MT='+S.mtEngine+', '+S.srcLang+'→'+S.tgtLang);
   try{
+    // --- MT (on-device translator must be created inside this click) ---
+    if (S.mtEngine==='chrome-mt'){
+      try{ await chromeMtInit(S.srcLang,S.tgtLang); if (isSherpa()) await chromeMtInit(S.tgtLang,S.srcLang).catch(e=>diag('Reverse-direction translator unavailable: '+friendly(e),'err')); }
+      catch(e){
+        diag('Chrome built-in translator unavailable ('+friendly(e)+') — switching MT to Google Translate (free)','err');
+        S.mtEngine='google'; E.mtEngine.value='google'; updateEngineKeyUI();
+        showBanner('MT switched to Google Translate','The on-device Chrome/Edge translator is not available in this browser ('+friendly(e)+'). It needs desktop Chrome 138+ or a recent Edge. Using the free Google endpoint instead.','warn');
+      }
+    }
     // --- ASR ---
-    if (S.asrEngine==='webspeech'){
+    if (isSherpa()){
+      setStatus(E.initStatus,'Loading the in-browser speech model (first time downloads ~'+SHERPA_MODELS[S.asrEngine].mb+' MB, then cached)…','busy');
+      await sherpaInit(p=>setStatus(E.initStatus,'Downloading in-browser speech model: '+Math.round(p)+'%','busy'));
+      S.ready.asr=true;
+      setStatus(E.initStatus,'In-browser speech model ready — initializing MT…','busy');
+    } else if (S.asrEngine==='webspeech'){
       const ok=!!(window.SpeechRecognition||window.webkitSpeechRecognition);
       if (!ok) throw new Error('This browser does not support the Web Speech API. Use Chrome or Edge, or switch the ASR engine to Whisper (in-browser).');
       setStatus(E.initStatus,'Web Speech API available ✓ — initializing MT…','busy');
@@ -1807,7 +2146,8 @@ async function initEngines(){
     await mtTranslate(sample, S.srcLang, S.tgtLang);
     S.ready.mt=true;
     diag('MT engine ok ('+S.mtEngine+')');
-    const asrName= S.asrEngine==='whisper' ? 'Whisper '+S.whisperModel+' (in-browser)'
+    const asrName= isSherpa() ? SHERPA_MODELS[S.asrEngine].name
+                 : S.asrEngine==='whisper' ? 'Whisper '+S.whisperModel+' (in-browser)'
                  : S.asrEngine==='webspeech' ? 'Web Speech API' : ASR_PROVIDERS[S.asrEngine].name;
     const mtName= MT_PROVIDERS[S.mtEngine].name;
     setStatus(E.initStatus,'Engines ready ✓  ASR: '+asrName+' · MT: '+mtName,'ok');
@@ -1836,7 +2176,7 @@ function startLiveProcessing(){
   if (!(S.ready.asr&&S.ready.mt)){ setStatus(E.procStatus,'Initialize the engines first.','err'); return; }
   if (!S.cap.active){ setStatus(E.procStatus,'Start capture first.','err'); return; }
   S.processing=true;
-  liveSeg.reset();
+  liveSeg.reset(); sherpaReset();
   if (S.asrEngine==='webspeech'){
     if (S.cap.kind!=='mic')
       showBanner('Heads-up','Web Speech transcribes the default microphone only. Your tab/screen audio will NOT be transcribed by it — switch ASR to Whisper (in-browser) to transcribe captured tab/system audio.','warn');
@@ -1849,7 +2189,7 @@ function startLiveProcessing(){
 function stopLiveProcessing(silent){
   if (S.mode!=='live'||!S.processing) return;
   S.processing=false;
-  stopWebSpeech();
+  stopWebSpeech(); sherpaFinish();
   wq.queue.forEach(j=>{                       // drop queued live segments cleanly
     const seg=S.segments.find(s=>s.id===j.seg.id);
     if (seg && seg.status==='processing'){ if(seg.row) seg.row.remove(); S.segments=S.segments.filter(x=>x!==seg); }
@@ -2041,8 +2381,7 @@ async function processMedia(){
         const seg=newSegment({timeline:'media', status:'final', srcText:p.text, tStart:p.t0, tEnd:p.t1});
         prog(5+((i+0.5+0.5*(done++/pieces.length))/chunks.length)*93,'Translating segment '+(i+1)+' / '+chunks.length+' …');
         try{
-          const terms=matchTerms(p.text,S.srcLang);
-          seg.mtText=await applyGlossary(await mtTranslate(p.text,S.srcLang,S.tgtLang,terms), terms);
+          seg.mtText=await translateText(p.text);
         }catch(e){ seg.mtText=''; diag('MT failed on a sentence of segment '+(i+1)+': '+friendly(e),'err'); }
         renderSeg(seg);
         seg.tNumDetect=seg.numbers.length?seg.tEnd:null;
