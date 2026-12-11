@@ -418,6 +418,20 @@ summary .ico{width:16px; text-align:center; color:var(--accent); font-size:12px}
     </div>
   </details>
 
+  <!-- Research data -->
+  <details class="group" id="grpResearch">
+    <summary><span class="ico">🔬</span>Research data (opt-in)<span class="chev">▶</span></summary>
+    <div class="body">
+      <div class="hint" style="margin-top:0">If you are taking part in a study: with your consent, your trial sessions are saved <b>only on this computer</b>. Nothing is uploaded. When asked, export one package and send it to the researcher yourself.<br>参与研究时，经您同意，试用数据只保存在本机，不会上传；需要时由您导出数据包，自行发给研究人员。</div>
+      <div class="btnGrid">
+        <button id="rsJoin" class="wide">Join study / 同意参与…</button>
+        <button id="rsExport" class="wide">⬇ Export research package (.zip)</button>
+        <button id="rsWithdraw" class="wide">Withdraw &amp; delete local data / 撤回并删除</button>
+      </div>
+      <div class="statusLine" id="rsStatus"></div>
+    </div>
+  </details>
+
   <!-- Diagnostics -->
   <details class="group" id="grpDiag">
     <summary><span class="ico">🩺</span>Diagnostics<span class="chev">▶</span></summary>
@@ -557,7 +571,7 @@ const E = {};
  'termDrop','termFile','termTag','clearTerms','termStatus','sampleTerms',
  'startProc','stopProc','restartProc','procStatus','procProgWrap','procProgBar','procProgTxt',
  'dispMode','incrMode','hlToggle','autoScrollToggle','fontSize','fontVal','delaySlider','delayVal','delayHint',
- 'clearOutput','newSession','exportJson','exportCsv','sessionStatus','helpBtn','diagLog','copyDiag',
+ 'clearOutput','newSession','exportJson','exportCsv','sessionStatus','rsJoin','rsExport','rsWithdraw','rsStatus','helpBtn','diagLog','copyDiag',
  'modalBack','modal','modalTitle','modalBody','modalClose'
 ].forEach(id => E[id] = document.getElementById(id));
 
@@ -1115,8 +1129,8 @@ function exportMeta(){
     latencyNote: 'Latency = display time minus source segment END time, in seconds. asrLatency uses the stabilized/final ASR display time; mtLatency uses the MT display time. Playback-mode segments report processing time, not display latency.'
   };
 }
-function exportJSON(){
-  const data={ meta:exportMeta(),
+function sessionData(){
+  return { meta:exportMeta(),
     segments:S.segments.filter(s=>s.status==='final'||s.srcText).map(s=>({
       id:s.id, timeline:s.timeline, status:s.status,
       sourceStart:round3(s.tStart), sourceEnd:round3(s.tEnd),
@@ -1130,11 +1144,14 @@ function exportJSON(){
       termsMatched:s.terms.map(t=>t.src+' → '+t.tgt)
     })),
     events:S.events };
+}
+function exportJSON(){
+  const data=sessionData();
   downloadBlob(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}),
     'cai-session-'+tsName()+'.json');
   logEvent('export-json');
 }
-function exportCSVfile(){
+function sessionCSV(){
   const head=['id','timeline','status','sourceStart','sourceEnd','asrText','mtText','firstPartialAt','stabilizedAsrAt','mtDisplayAt','asrLatency','mtLatency','numbers','terms'];
   const q=v=> v==null?'':'"'+String(v).replace(/"/g,'""')+'"';
   const rows=S.segments.filter(s=>s.srcText).map(s=>[
@@ -1144,8 +1161,10 @@ function exportCSVfile(){
     (s.tMT!=null&&s.tEnd!=null)?round3(s.tMT-s.tEnd):'',
     s.numbers.join(' | '), s.terms.map(t=>t.src+'→'+t.tgt).join(' | ')
   ].map(q).join(','));
-  downloadBlob(new Blob(['﻿'+head.join(',')+'\n'+rows.join('\n')],{type:'text/csv'}),
-    'cai-segments-'+tsName()+'.csv');
+  return '\uFEFF'+head.join(',')+'\n'+rows.join('\n');
+}
+function exportCSVfile(){
+  downloadBlob(new Blob([sessionCSV()],{type:'text/csv'}), 'cai-segments-'+tsName()+'.csv');
   logEvent('export-csv');
 }
 function tsName(){ const d=new Date(); return d.toISOString().slice(0,19).replace(/[T:]/g,'-'); }
@@ -1156,14 +1175,129 @@ function downloadBlob(blob,name){
 }
 E.exportJson.onclick=exportJSON;
 E.exportCsv.onclick=exportCSVfile;
-E.clearOutput.onclick=()=>{ clearOutput(); setStatus(E.sessionStatus,'Output cleared. Language, engine and terminology settings kept.','ok'); logEvent('clear-output'); };
+E.clearOutput.onclick=()=>{ rsSaveNow(); clearOutput(); setStatus(E.sessionStatus,'Output cleared. Language, engine and terminology settings kept.','ok'); logEvent('clear-output'); };
 E.newSession.onclick=()=>{
   stopEverything();
+  rsSaveNow();
   clearOutput();
   S.events=[]; S.sessionStart=new Date(); S.liveClock0=null;
   setStatus(E.sessionStatus,'New session started. Settings kept.','ok');
   logEvent('new-session');
 };
+
+/* =====================================================================
+   RESEARCH DATA (opt-in, stored only on this computer)
+   Sessions are kept in IndexedDB after the participant consents; the participant
+   exports one ZIP and sends it to the researcher. Nothing is ever uploaded.
+   ===================================================================== */
+const RS_KEY='cai-research-consent', RS_CONSENT_VERSION='1';
+const RS={ consent:null, db:null, sessionKey:null };
+try{ RS.consent=JSON.parse(localStorage.getItem(RS_KEY)||'null'); }catch(e){}
+function rsDB(){
+  if (RS.db) return RS.db;
+  RS.db=new Promise((res,rej)=>{ const r=indexedDB.open('cai-research',1);
+    r.onupgradeneeded=()=>r.result.createObjectStore('sessions',{keyPath:'key'});
+    r.onsuccess=()=>res(r.result); r.onerror=()=>rej(r.error); });
+  return RS.db;
+}
+async function rsTx(mode,fn){ const db=await rsDB(); return new Promise((res,rej)=>{
+  const tx=db.transaction('sessions',mode), st=tx.objectStore('sessions'); const out=fn(st);
+  tx.oncomplete=()=>res(out&&out.result!==undefined?out.result:undefined); tx.onerror=()=>rej(tx.error); }); }
+function rsStrip(data){
+  if (RS.consent && RS.consent.text) return data;
+  // usage-only consent: keep timings, engines and events, drop the words
+  data.segments=data.segments.map(s=>({ ...s, asrText:undefined, mtText:undefined, partials:(s.partials||[]).map(p=>({t:p.t})),
+    numbersInAsr:(s.numbersInAsr||[]).length, numbersInMt:(s.numbersInMt||[]).length, termsMatched:(s.termsMatched||[]).length }));
+  if (data.meta.terminologyFile && data.meta.terminologyFile.name) data.meta.terminologyFile={termCount:data.meta.terminologyFile.termCount};
+  return data;
+}
+async function rsSaveNow(){
+  if (!RS.consent || !S.segments.some(s=>s.srcText)) return;
+  if (!RS.sessionKey || RS.sessionStartRef!==S.sessionStart){ RS.sessionStartRef=S.sessionStart; RS.sessionKey=tsName()+'-'+Math.random().toString(36).slice(2,6); }
+  const rec={ key:RS.sessionKey, savedAt:new Date().toISOString(), data:rsStrip(sessionData()),
+              csv: RS.consent.text ? sessionCSV() : null };
+  try{ await rsTx('readwrite',st=>st.put(rec)); rsRefresh(); }catch(e){ diag('Could not save research data: '+friendly(e),'err'); }
+}
+async function rsAll(){ try{ return await rsTx('readonly',st=>st.getAll()) || []; }catch(e){ return []; } }
+async function rsRefresh(){
+  E.rsJoin.textContent = RS.consent ? 'Consent / 同意书 ('+RS.consent.participant+')' : 'Join study / 同意参与…';
+  E.rsExport.disabled = E.rsWithdraw.disabled = !RS.consent;
+  if (!RS.consent){ setStatus(E.rsStatus,'Not taking part. Nothing is saved. / 未参与，不保存任何数据。'); return; }
+  const n=(await rsAll()).length;
+  setStatus(E.rsStatus,'Saving on this computer as '+RS.consent.participant+(RS.consent.text?' (usage + text)':' (usage only)')+' · '+n+' session(s) saved. / 已在本机保存 '+n+' 个会话。','ok');
+}
+function rsConsentDialog(){
+  const c=RS.consent||{};
+  openModal('Take part in the study / 参与研究',
+   '<p>This tool can save your trial sessions for a research study. 本工具可以为研究保存您的试用数据。</p>'+
+   '<ul style="margin:8px 0 8px 18px; line-height:1.6">'+
+   '<li><b>Stored only on this computer.</b> Nothing is uploaded; you decide when to send the package to the researcher. 数据只保存在本机，不会上传，由您决定何时发送。</li>'+
+   '<li><b>Usage data:</b> session length, engines, languages, browser, latency per sentence, buttons used. 使用数据：时长、引擎、语言、浏览器、每句延迟、使用的功能。</li>'+
+   '<li><b>No audio is ever saved.</b> 不保存任何音频。</li>'+
+   '<li>You can withdraw at any time; this deletes everything saved on this computer. 可随时撤回，撤回会删除本机保存的全部数据。</li></ul>'+
+   '<label style="display:flex; gap:8px; align-items:flex-start; margin:10px 0"><input type="checkbox" id="rsText"'+(c.text?' checked':'')+'> <span>Also save the recognized and translated <b>text</b> (may contain what was said). 同时保存识别和翻译的<b>文本</b>（可能包含讲话内容）。</span></label>'+
+   '<label style="display:block; margin:10px 0">Participant code from the researcher (optional) / 研究人员给的编号（可选）<br><input id="rsCode" style="width:100%; margin-top:4px; padding:7px 9px; background:var(--bg); color:var(--text); border:1px solid var(--edge2); border-radius:8px" maxlength="40" value="'+esc(c.code||'')+'" placeholder="e.g. P07"></label>'+
+   '<div style="display:flex; gap:8px; justify-content:flex-end; margin-top:14px">'+
+   '<button id="rsDecline">'+(RS.consent?'Keep current':'Not now / 暂不参与')+'</button><button id="rsAgree" class="primary">I agree / 我同意</button></div>');
+  $('#rsDecline').onclick=()=>E.modalBack.classList.remove('on');
+  $('#rsAgree').onclick=()=>{
+    const code=$('#rsCode').value.trim().replace(/[^\w\-]/g,'').slice(0,40);
+    const anon=(RS.consent&&RS.consent.anonId)||('A-'+crypto.getRandomValues(new Uint32Array(1))[0].toString(36).toUpperCase());
+    RS.consent={ version:RS_CONSENT_VERSION, agreedAt:new Date().toISOString(), text:$('#rsText').checked, code, anonId:anon, participant: code||anon };
+    localStorage.setItem(RS_KEY,JSON.stringify(RS.consent));
+    E.modalBack.classList.remove('on'); logEvent('research-consent',{text:RS.consent.text}); rsSaveNow(); rsRefresh();
+  };
+}
+/* Minimal ZIP writer (stored, no compression) — keeps the page dependency-free. */
+const CRC_T=(()=>{ const t=new Uint32Array(256); for(let n=0;n<256;n++){ let c=n; for(let k=0;k<8;k++) c=c&1?0xEDB88320^(c>>>1):c>>>1; t[n]=c>>>0; } return t; })();
+function crc32(b){ let c=0xFFFFFFFF; for (let i=0;i<b.length;i++) c=CRC_T[(c^b[i])&255]^(c>>>8); return (c^0xFFFFFFFF)>>>0; }
+function makeZip(files){
+  const enc=new TextEncoder(), parts=[], central=[]; let off=0;
+  const d=new Date(), dt=((d.getHours()<<11)|(d.getMinutes()<<5)|(d.getSeconds()>>1)), dd=(((d.getFullYear()-1980)<<9)|((d.getMonth()+1)<<5)|d.getDate());
+  for (const f of files){
+    const name=enc.encode(f.name), data=typeof f.data==='string'?enc.encode(f.data):f.data, crc=crc32(data);
+    const h=new DataView(new ArrayBuffer(30)); h.setUint32(0,0x04034b50,true); h.setUint16(4,20,true); h.setUint16(6,0x0800,true);
+    h.setUint16(10,dt,true); h.setUint16(12,dd,true); h.setUint32(14,crc,true); h.setUint32(18,data.length,true); h.setUint32(22,data.length,true); h.setUint16(26,name.length,true);
+    parts.push(h.buffer,name,data);
+    const c=new DataView(new ArrayBuffer(46)); c.setUint32(0,0x02014b50,true); c.setUint16(4,20,true); c.setUint16(6,20,true); c.setUint16(8,0x0800,true);
+    c.setUint16(12,dt,true); c.setUint16(14,dd,true); c.setUint32(16,crc,true); c.setUint32(20,data.length,true); c.setUint32(24,data.length,true); c.setUint16(28,name.length,true); c.setUint32(42,off,true);
+    central.push(c.buffer,name); off+=30+name.length+data.length;
+  }
+  const csize=central.reduce((a,b)=>a+(b.byteLength!==undefined?b.byteLength:b.length),0);
+  const e=new DataView(new ArrayBuffer(22)); e.setUint32(0,0x06054b50,true); e.setUint16(8,files.length,true); e.setUint16(10,files.length,true); e.setUint32(12,csize,true); e.setUint32(16,off,true);
+  return new Blob([...parts,...central,e.buffer],{type:'application/zip'});
+}
+async function rsExport(){
+  await rsSaveNow();
+  const all=(await rsAll()).sort((a,b)=>a.key<b.key?-1:1);
+  if (!all.length){ setStatus(E.rsStatus,'No sessions saved yet. / 还没有保存的会话。','err'); return; }
+  const c=RS.consent;
+  const manifest={ tool:'CAI Workspace', page:location.origin+location.pathname, exportedAt:new Date().toISOString(),
+    participant:c.participant, participantCode:c.code||null, anonymousId:c.anonId,
+    consent:{ version:c.version, agreedAt:c.agreedAt, scopes: c.text?['usage','text']:['usage'], audio:false },
+    browser:navigator.userAgent, language:navigator.language, timeZone:Intl.DateTimeFormat().resolvedOptions().timeZone,
+    sessions: all.map(r=>({ file:'sessions/'+r.key+'.json', savedAt:r.savedAt, segments:r.data.segments.length })) };
+  const files=[{name:'manifest.json',data:JSON.stringify(manifest,null,2)},
+    {name:'README.txt',data:'CAI Workspace research package\r\nParticipant: '+c.participant+'\r\nSessions: '+all.length+'\r\nSend this ZIP file to the researcher. / 请把这个 ZIP 文件发给研究人员。\r\nNo audio is included. / 不含任何音频。\r\n'}];
+  for (const r of all){ files.push({name:'sessions/'+r.key+'.json',data:JSON.stringify(r.data,null,2)}); if (r.csv) files.push({name:'sessions/'+r.key+'.csv',data:r.csv}); }
+  downloadBlob(makeZip(files),'cai-research-'+c.participant+'-'+tsName()+'.zip');
+  logEvent('research-export',{sessions:all.length});
+  setStatus(E.rsStatus,'Package downloaded ('+all.length+' sessions). Send the ZIP to the researcher. / 已下载，请把 ZIP 发给研究人员。','ok');
+}
+async function rsWithdraw(){
+  try{ await rsTx('readwrite',st=>st.clear()); }catch(e){}
+  localStorage.removeItem(RS_KEY); RS.consent=null; RS.sessionKey=null;
+  logEvent('research-withdraw'); rsRefresh();
+  setStatus(E.rsStatus,'Withdrawn. All research data on this computer was deleted. / 已撤回，本机数据已全部删除。','ok');
+}
+E.rsJoin.onclick=rsConsentDialog;
+E.rsExport.onclick=rsExport;
+E.rsWithdraw.onclick=()=>{ E.rsWithdraw.dataset.armed ? (delete E.rsWithdraw.dataset.armed, rsWithdraw())
+  : (E.rsWithdraw.dataset.armed='1', E.rsWithdraw.textContent='Click again to delete / 再点一次确认删除', setTimeout(()=>{ delete E.rsWithdraw.dataset.armed; E.rsWithdraw.innerHTML='Withdraw &amp; delete local data / 撤回并删除'; },4000)); };
+setInterval(rsSaveNow,15000);
+addEventListener('pagehide',rsSaveNow);
+document.addEventListener('visibilitychange',()=>{ if (document.visibilityState==='hidden') rsSaveNow(); });
+rsRefresh();
 
 /* =====================================================================
    MODE SWITCHING + CONTROL STATES
