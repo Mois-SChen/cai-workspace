@@ -169,6 +169,8 @@ summary .ico{width:16px; text-align:center; color:var(--accent); font-size:12px}
 #panelHeads .ph .tag{font-size:9.5px; padding:1px 7px; border-radius:9px; border:1px solid var(--edge2); color:var(--faint); font-weight:600}
 #segScroll{flex:1; overflow-y:auto; overflow-x:hidden; scroll-behavior:smooth; padding:6px 0 14px; font-size:var(--font-panel)}
 #segScroll::-webkit-scrollbar{width:9px}
+.rsIn{width:100%; margin-top:4px; padding:7px 9px; background:var(--bg); color:var(--text); border:1px solid var(--edge2); border-radius:8px; font:inherit}
+button.danger{background:rgba(255,90,90,.16); border-color:rgba(255,90,90,.5)}
 .segtext .draft{opacity:.62}
 #segScroll::-webkit-scrollbar-thumb{background:var(--edge2); border-radius:4px}
 #segEmpty{color:var(--faint); text-align:center; padding:40px 20px; font-size:13px; line-height:1.7}
@@ -422,9 +424,10 @@ summary .ico{width:16px; text-align:center; color:var(--accent); font-size:12px}
   <details class="group" id="grpResearch">
     <summary><span class="ico">🔬</span>Research data (opt-in)<span class="chev">▶</span></summary>
     <div class="body">
-      <div class="hint" style="margin-top:0">If you are taking part in a study: with your consent, your trial sessions are saved <b>only on this computer</b>. Nothing is uploaded. When asked, export one package and send it to the researcher yourself.<br>参与研究时，经您同意，试用数据只保存在本机，不会上传；需要时由您导出数据包，自行发给研究人员。</div>
+      <div class="hint" style="margin-top:0">For study participants. Only <b>interpreting tasks</b> you start and finish here are recorded — ordinary use is never saved. Data stays <b>on this computer</b>; you export one package and send it to the researcher.<br>供研究参与者使用：只记录您在这里开始并完成的<b>口译任务</b>，平时使用不保存。数据只在本机，由您导出后发给研究人员。</div>
       <div class="btnGrid">
         <button id="rsJoin" class="wide">Join study / 同意参与…</button>
+        <button id="rsTask" class="wide primary">▶ Start interpreting task / 开始口译任务</button>
         <button id="rsExport" class="wide">⬇ Export research package (.zip)</button>
         <button id="rsWithdraw" class="wide">Withdraw &amp; delete local data / 撤回并删除</button>
       </div>
@@ -571,7 +574,7 @@ const E = {};
  'termDrop','termFile','termTag','clearTerms','termStatus','sampleTerms',
  'startProc','stopProc','restartProc','procStatus','procProgWrap','procProgBar','procProgTxt',
  'dispMode','incrMode','hlToggle','autoScrollToggle','fontSize','fontVal','delaySlider','delayVal','delayHint',
- 'clearOutput','newSession','exportJson','exportCsv','sessionStatus','rsJoin','rsExport','rsWithdraw','rsStatus','helpBtn','diagLog','copyDiag',
+ 'clearOutput','newSession','exportJson','exportCsv','sessionStatus','rsJoin','rsTask','rsExport','rsWithdraw','rsStatus','helpBtn','diagLog','copyDiag',
  'modalBack','modal','modalTitle','modalBody','modalClose'
 ].forEach(id => E[id] = document.getElementById(id));
 
@@ -1175,10 +1178,9 @@ function downloadBlob(blob,name){
 }
 E.exportJson.onclick=exportJSON;
 E.exportCsv.onclick=exportCSVfile;
-E.clearOutput.onclick=()=>{ rsSaveNow(); clearOutput(); setStatus(E.sessionStatus,'Output cleared. Language, engine and terminology settings kept.','ok'); logEvent('clear-output'); };
+E.clearOutput.onclick=()=>{ clearOutput(); setStatus(E.sessionStatus,'Output cleared. Language, engine and terminology settings kept.','ok'); logEvent('clear-output'); };
 E.newSession.onclick=()=>{
   stopEverything();
-  rsSaveNow();
   clearOutput();
   S.events=[]; S.sessionStart=new Date(); S.liveClock0=null;
   setStatus(E.sessionStatus,'New session started. Settings kept.','ok');
@@ -1187,11 +1189,17 @@ E.newSession.onclick=()=>{
 
 /* =====================================================================
    RESEARCH DATA (opt-in, stored only on this computer)
-   Sessions are kept in IndexedDB after the participant consents; the participant
-   exports one ZIP and sends it to the researcher. Nothing is ever uploaded.
+   Only complete interpreting TASKS are kept: the participant presses Start task and
+   End task; on End the task is checked (duration, output, unchanged settings, self-report)
+   and an incomplete task is discarded. Nothing is ever uploaded; the participant
+   exports one ZIP and sends it to the researcher.
+   A study link can preset the task:  ?task=<material name>&minmin=<minimum minutes>
    ===================================================================== */
-const RS_KEY='cai-research-consent', RS_CONSENT_VERSION='1';
-const RS={ consent:null, db:null, sessionKey:null };
+const RS_KEY='cai-research-consent', RS_CONSENT_VERSION='2';
+const RS_URL=new URLSearchParams(location.search);
+const RS_MIN_MIN=Math.max(0.5, parseFloat(RS_URL.get('minmin'))||5);   // minimum task length, minutes
+const RS_MIN_SEGS=5;
+const RS={ consent:null, db:null, task:null };
 try{ RS.consent=JSON.parse(localStorage.getItem(RS_KEY)||'null'); }catch(e){}
 function rsDB(){
   if (RS.db) return RS.db;
@@ -1211,32 +1219,36 @@ function rsStrip(data){
   if (data.meta.terminologyFile && data.meta.terminologyFile.name) data.meta.terminologyFile={termCount:data.meta.terminologyFile.termCount};
   return data;
 }
-async function rsSaveNow(){
-  if (!RS.consent || !S.segments.some(s=>s.srcText)) return;
-  if (!RS.sessionKey || RS.sessionStartRef!==S.sessionStart){ RS.sessionStartRef=S.sessionStart; RS.sessionKey=tsName()+'-'+Math.random().toString(36).slice(2,6); }
-  const rec={ key:RS.sessionKey, savedAt:new Date().toISOString(), data:rsStrip(sessionData()),
-              csv: RS.consent.text ? sessionCSV() : null };
-  try{ await rsTx('readwrite',st=>st.put(rec)); rsRefresh(); }catch(e){ diag('Could not save research data: '+friendly(e),'err'); }
+const rsSettings=()=>{ const m=exportMeta(); return [m.operatingMode,m.sourceLanguage,m.targetLanguage,m.asrEngine,m.mtEngine].join(' | '); };
+async function rsAll(){ try{ return (await rsTx('readonly',st=>st.getAll())||[]).filter(r=>r.key!=='draft'); }catch(e){ return []; } }
+// While a task runs, keep a draft so a crash doesn't lose it; drafts are never exported.
+async function rsSaveDraft(){
+  if (!RS.consent || !RS.task) return;
+  try{ await rsTx('readwrite',st=>st.put({key:'draft', task:RS.task, data:sessionData()})); }catch(e){}
 }
-async function rsAll(){ try{ return await rsTx('readonly',st=>st.getAll()) || []; }catch(e){ return []; } }
 async function rsRefresh(){
   E.rsJoin.textContent = RS.consent ? 'Consent / 同意书 ('+RS.consent.participant+')' : 'Join study / 同意参与…';
+  E.rsTask.disabled = !RS.consent;
+  E.rsTask.textContent = RS.task ? '■ End task / 结束任务' : '▶ Start interpreting task / 开始口译任务';
+  E.rsTask.classList.toggle('danger', !!RS.task);
   E.rsExport.disabled = E.rsWithdraw.disabled = !RS.consent;
   if (!RS.consent){ setStatus(E.rsStatus,'Not taking part. Nothing is saved. / 未参与，不保存任何数据。'); return; }
   const n=(await rsAll()).length;
-  setStatus(E.rsStatus,'Saving on this computer as '+RS.consent.participant+(RS.consent.text?' (usage + text)':' (usage only)')+' · '+n+' session(s) saved. / 已在本机保存 '+n+' 个会话。','ok');
+  if (RS.task) setStatus(E.rsStatus,'Recording task “'+RS.task.material+'” since '+new Date(RS.task.startedAt).toLocaleTimeString()+'. Press End task when you finish. / 任务录制中，完成后请点结束任务。','ok');
+  else setStatus(E.rsStatus,RS.consent.participant+(RS.consent.text?' (usage + text)':' (usage only)')+' · '+n+' complete task(s) saved on this computer. / 本机已保存 '+n+' 个完整任务。','ok');
 }
 function rsConsentDialog(){
   const c=RS.consent||{};
   openModal('Take part in the study / 参与研究',
-   '<p>This tool can save your trial sessions for a research study. 本工具可以为研究保存您的试用数据。</p>'+
+   '<p>This tool can record your <b>interpreting tasks</b> for a research study. 本工具可以为研究记录您的<b>口译任务</b>。</p>'+
    '<ul style="margin:8px 0 8px 18px; line-height:1.6">'+
+   '<li><b>Only tasks you start and finish are recorded.</b> Ordinary use and unfinished tasks are not saved. 只记录您主动开始并完成的任务，平时使用和未完成的任务不保存。</li>'+
    '<li><b>Stored only on this computer.</b> Nothing is uploaded; you decide when to send the package to the researcher. 数据只保存在本机，不会上传，由您决定何时发送。</li>'+
-   '<li><b>Usage data:</b> session length, engines, languages, browser, latency per sentence, buttons used. 使用数据：时长、引擎、语言、浏览器、每句延迟、使用的功能。</li>'+
+   '<li><b>Usage data:</b> task length, engines, languages, browser, latency per sentence, buttons used, your answers after each task. 使用数据：任务时长、引擎、语言、浏览器、每句延迟、使用的功能、任务后的问卷回答。</li>'+
    '<li><b>No audio is ever saved.</b> 不保存任何音频。</li>'+
    '<li>You can withdraw at any time; this deletes everything saved on this computer. 可随时撤回，撤回会删除本机保存的全部数据。</li></ul>'+
    '<label style="display:flex; gap:8px; align-items:flex-start; margin:10px 0"><input type="checkbox" id="rsText"'+(c.text?' checked':'')+'> <span>Also save the recognized and translated <b>text</b> (may contain what was said). 同时保存识别和翻译的<b>文本</b>（可能包含讲话内容）。</span></label>'+
-   '<label style="display:block; margin:10px 0">Participant code from the researcher (optional) / 研究人员给的编号（可选）<br><input id="rsCode" style="width:100%; margin-top:4px; padding:7px 9px; background:var(--bg); color:var(--text); border:1px solid var(--edge2); border-radius:8px" maxlength="40" value="'+esc(c.code||'')+'" placeholder="e.g. P07"></label>'+
+   '<label style="display:block; margin:10px 0">Participant code from the researcher (optional) / 研究人员给的编号（可选）<br><input id="rsCode" class="rsIn" maxlength="40" value="'+esc(c.code||'')+'" placeholder="e.g. P07"></label>'+
    '<div style="display:flex; gap:8px; justify-content:flex-end; margin-top:14px">'+
    '<button id="rsDecline">'+(RS.consent?'Keep current':'Not now / 暂不参与')+'</button><button id="rsAgree" class="primary">I agree / 我同意</button></div>');
   $('#rsDecline').onclick=()=>E.modalBack.classList.remove('on');
@@ -1245,7 +1257,63 @@ function rsConsentDialog(){
     const anon=(RS.consent&&RS.consent.anonId)||('A-'+crypto.getRandomValues(new Uint32Array(1))[0].toString(36).toUpperCase());
     RS.consent={ version:RS_CONSENT_VERSION, agreedAt:new Date().toISOString(), text:$('#rsText').checked, code, anonId:anon, participant: code||anon };
     localStorage.setItem(RS_KEY,JSON.stringify(RS.consent));
-    E.modalBack.classList.remove('on'); logEvent('research-consent',{text:RS.consent.text}); rsSaveNow(); rsRefresh();
+    E.modalBack.classList.remove('on'); logEvent('research-consent',{text:RS.consent.text}); rsRefresh();
+  };
+}
+function rsStartDialog(){
+  const preset=RS_URL.get('task')||'';
+  openModal('Start interpreting task / 开始口译任务',
+   '<p>Recording starts now and stops when you press <b>End task</b>. The current output is cleared. Please do the whole task in one go and don’t change engines or languages during it. 点开始后开始记录，点「结束任务」停止；当前输出会被清空。请一次完成整个任务，中途不要更换引擎或语言。</p>'+
+   '<label style="display:block; margin:10px 0">Task / material (speech, video, recording) / 任务或材料名称<br><input id="rsMat" class="rsIn" maxlength="120" value="'+esc(preset)+'" placeholder="e.g. UN speech 2024-03, part 1"'+(preset?' readonly':'')+'></label>'+
+   '<label style="display:block; margin:10px 0">Interpreting mode / 口译形式<br><select id="rsModeSel" class="rsIn"><option value="simultaneous">Simultaneous / 同传</option><option value="consecutive">Consecutive / 交传</option><option value="sight">Sight translation / 视译</option><option value="other">Other / 其他</option></select></label>'+
+   '<div class="hint">A task counts as complete only if it lasts at least '+RS_MIN_MIN+' min, produces at least '+RS_MIN_SEGS+' sentences, keeps the same settings, and you confirm you finished it. 任务至少 '+RS_MIN_MIN+' 分钟、至少 '+RS_MIN_SEGS+' 句输出、设置不变，且您确认完成，才会被保存。</div>'+
+   '<div style="display:flex; gap:8px; justify-content:flex-end; margin-top:14px"><button id="rsCancel">Cancel / 取消</button><button id="rsGo" class="primary">Start / 开始</button></div>');
+  $('#rsCancel').onclick=()=>E.modalBack.classList.remove('on');
+  $('#rsGo').onclick=()=>{
+    const material=$('#rsMat').value.trim()||'(unnamed task)';
+    E.modalBack.classList.remove('on');
+    clearOutput(); S.events=[]; S.sessionStart=new Date();
+    RS.task={ id:tsName()+'-'+Math.random().toString(36).slice(2,6), material, mode:$('#rsModeSel').value,
+              presetFromLink:!!preset, startedAt:Date.now(), settings:rsSettings() };
+    logEvent('task-start',{material, mode:RS.task.mode});
+    rsSaveDraft(); rsRefresh();
+  };
+}
+function rsEndDialog(){
+  const t=RS.task, mins=(Date.now()-t.startedAt)/60000;
+  const segs=S.segments.filter(s=>s.status==='final'&&s.srcText).length;
+  openModal('End task / 结束任务',
+   '<p>Task “'+esc(t.material)+'” · '+mins.toFixed(1)+' min · '+segs+' sentences.</p>'+
+   '<label style="display:block; margin:10px 0">Did you interpret the whole material to the end? / 是否完整口译到了结尾？<br><select id="rsDone" class="rsIn"><option value="">— choose / 请选择 —</option><option value="yes">Yes, the whole task / 是，完整完成</option><option value="no">No, I stopped early / 否，中途停止</option></select></label>'+
+   '<label style="display:block; margin:10px 0">How helpful was the tool for this task? (1 = not at all, 5 = very) / 本次任务中工具有多大帮助？<br><select id="rsHelp" class="rsIn"><option value="">—</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select></label>'+
+   '<label style="display:block; margin:10px 0">Interruptions or technical problems? (optional) / 有无中断或技术问题（可选）<br><textarea id="rsNote" class="rsIn" rows="2" maxlength="600"></textarea></label>'+
+   '<div style="display:flex; gap:8px; justify-content:flex-end; margin-top:14px"><button id="rsBack">Continue task / 继续任务</button><button id="rsFinish" class="primary">End task / 结束</button></div>');
+  $('#rsBack').onclick=()=>E.modalBack.classList.remove('on');
+  $('#rsFinish').onclick=async()=>{
+    const done=$('#rsDone').value; if (!done){ $('#rsDone').focus(); return; }
+    E.modalBack.classList.remove('on');
+    try{ stopEverything(); }catch(e){}
+    const survey={ completedWholeTask:done==='yes', helpfulness:$('#rsHelp').value?+$('#rsHelp').value:null, note:$('#rsNote').value.trim()||null };
+    const reasons=[];
+    if (mins<RS_MIN_MIN) reasons.push('shorter than '+RS_MIN_MIN+' min / 不足 '+RS_MIN_MIN+' 分钟');
+    if (segs<RS_MIN_SEGS) reasons.push('fewer than '+RS_MIN_SEGS+' sentences / 少于 '+RS_MIN_SEGS+' 句');
+    if (rsSettings()!==t.settings) reasons.push('settings changed during the task / 任务中更改了设置');
+    if (!survey.completedWholeTask) reasons.push('not finished / 未完成');
+    logEvent('task-end',{complete:!reasons.length, reasons});
+    RS.task=null;
+    try{ await rsTx('readwrite',st=>st.delete('draft')); }catch(e){}
+    if (reasons.length){
+      await rsRefresh();
+      setStatus(E.rsStatus,'Task not saved: '+reasons.join('; ')+'.','err');
+      return;
+    }
+    const task={ id:t.id, material:t.material, mode:t.mode, presetFromLink:t.presetFromLink,
+                 startedAt:new Date(t.startedAt).toISOString(), endedAt:new Date().toISOString(),
+                 durationMin:+mins.toFixed(2), sentences:segs, survey: RS.consent.text?survey:{...survey, note: survey.note?'(omitted: text not consented)':null} };
+    const rec={ key:t.id, savedAt:new Date().toISOString(), task, data:rsStrip(sessionData()), csv: RS.consent.text ? sessionCSV() : null };
+    try{ await rsTx('readwrite',st=>st.put(rec)); }catch(e){ diag('Could not save research data: '+friendly(e),'err'); }
+    await rsRefresh();
+    setStatus(E.rsStatus,'Complete task saved ('+task.durationMin+' min, '+segs+' sentences). / 完整任务已保存。','ok');
   };
 }
 /* Minimal ZIP writer (stored, no compression) — keeps the page dependency-free. */
@@ -1268,35 +1336,38 @@ function makeZip(files){
   return new Blob([...parts,...central,e.buffer],{type:'application/zip'});
 }
 async function rsExport(){
-  await rsSaveNow();
   const all=(await rsAll()).sort((a,b)=>a.key<b.key?-1:1);
-  if (!all.length){ setStatus(E.rsStatus,'No sessions saved yet. / 还没有保存的会话。','err'); return; }
+  if (!all.length){ setStatus(E.rsStatus,'No complete tasks saved yet. / 还没有保存的完整任务。','err'); return; }
   const c=RS.consent;
   const manifest={ tool:'CAI Workspace', page:location.origin+location.pathname, exportedAt:new Date().toISOString(),
     participant:c.participant, participantCode:c.code||null, anonymousId:c.anonId,
     consent:{ version:c.version, agreedAt:c.agreedAt, scopes: c.text?['usage','text']:['usage'], audio:false },
     browser:navigator.userAgent, language:navigator.language, timeZone:Intl.DateTimeFormat().resolvedOptions().timeZone,
-    sessions: all.map(r=>({ file:'sessions/'+r.key+'.json', savedAt:r.savedAt, segments:r.data.segments.length })) };
+    minimumTaskMinutes:RS_MIN_MIN, minimumSentences:RS_MIN_SEGS,
+    tasks: all.map(r=>({ file:'tasks/'+r.key+'.json', ...r.task })) };
   const files=[{name:'manifest.json',data:JSON.stringify(manifest,null,2)},
-    {name:'README.txt',data:'CAI Workspace research package\r\nParticipant: '+c.participant+'\r\nSessions: '+all.length+'\r\nSend this ZIP file to the researcher. / 请把这个 ZIP 文件发给研究人员。\r\nNo audio is included. / 不含任何音频。\r\n'}];
-  for (const r of all){ files.push({name:'sessions/'+r.key+'.json',data:JSON.stringify(r.data,null,2)}); if (r.csv) files.push({name:'sessions/'+r.key+'.csv',data:r.csv}); }
+    {name:'README.txt',data:'CAI Workspace research package\r\nParticipant: '+c.participant+'\r\nComplete tasks: '+all.length+'\r\nSend this ZIP file to the researcher. / 请把这个 ZIP 文件发给研究人员。\r\nNo audio is included. / 不含任何音频。\r\n'}];
+  for (const r of all){ files.push({name:'tasks/'+r.key+'.json',data:JSON.stringify({task:r.task,...r.data},null,2)}); if (r.csv) files.push({name:'tasks/'+r.key+'.csv',data:r.csv}); }
   downloadBlob(makeZip(files),'cai-research-'+c.participant+'-'+tsName()+'.zip');
-  logEvent('research-export',{sessions:all.length});
-  setStatus(E.rsStatus,'Package downloaded ('+all.length+' sessions). Send the ZIP to the researcher. / 已下载，请把 ZIP 发给研究人员。','ok');
+  logEvent('research-export',{tasks:all.length});
+  setStatus(E.rsStatus,'Package downloaded ('+all.length+' tasks). Send the ZIP to the researcher. / 已下载，请把 ZIP 发给研究人员。','ok');
 }
 async function rsWithdraw(){
   try{ await rsTx('readwrite',st=>st.clear()); }catch(e){}
-  localStorage.removeItem(RS_KEY); RS.consent=null; RS.sessionKey=null;
+  localStorage.removeItem(RS_KEY); RS.consent=null; RS.task=null;
   logEvent('research-withdraw'); rsRefresh();
   setStatus(E.rsStatus,'Withdrawn. All research data on this computer was deleted. / 已撤回，本机数据已全部删除。','ok');
 }
 E.rsJoin.onclick=rsConsentDialog;
+E.rsTask.onclick=()=>RS.task ? rsEndDialog() : rsStartDialog();
 E.rsExport.onclick=rsExport;
 E.rsWithdraw.onclick=()=>{ E.rsWithdraw.dataset.armed ? (delete E.rsWithdraw.dataset.armed, rsWithdraw())
   : (E.rsWithdraw.dataset.armed='1', E.rsWithdraw.textContent='Click again to delete / 再点一次确认删除', setTimeout(()=>{ delete E.rsWithdraw.dataset.armed; E.rsWithdraw.innerHTML='Withdraw &amp; delete local data / 撤回并删除'; },4000)); };
-setInterval(rsSaveNow,15000);
-addEventListener('pagehide',rsSaveNow);
-document.addEventListener('visibilitychange',()=>{ if (document.visibilityState==='hidden') rsSaveNow(); });
+setInterval(rsSaveDraft,15000);
+addEventListener('pagehide',rsSaveDraft);
+addEventListener('beforeunload',e=>{ if (RS.task){ e.preventDefault(); e.returnValue=''; } });
+// A task left running when the page closed cannot be complete: drop its draft.
+rsTx('readwrite',st=>st.delete('draft')).catch(()=>{});
 rsRefresh();
 
 /* =====================================================================
