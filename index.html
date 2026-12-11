@@ -991,19 +991,37 @@ E.fontSize.oninput=e=>{ document.documentElement.style.setProperty('--font-panel
    ===================================================================== */
 function setTerms(pairs, fileName){
   S.terms = pairs.filter(p=>p.src && p.tgt)
-                 .map(p=>({src:String(p.src).trim(), tgt:String(p.tgt).trim()}))
+                 .map(p=>({src:String(p.src).replace(/[\uFEFF\u0000]/g,'').trim(), tgt:String(p.tgt).replace(/[\uFEFF\u0000]/g,'').trim()}))
                  .filter(p=>p.src && p.tgt)
                  .sort((a,b)=>b.src.length-a.src.length);   // longest first
   S.termFileName=fileName||null;
   S.termMTCache={};
   if (S.terms.length){
     E.termTag.style.display='flex'; E.termTag.querySelector('.nm').textContent=fileName;
-    setStatus(E.termStatus, S.terms.length+' term pairs loaded. Applies to new ASR/MT output; reprocess to apply to existing output.', 'ok');
+    setStatus(E.termStatus, S.terms.length+' term pairs loaded (e.g. '+S.terms[S.terms.length-1].src+' ⇄ '+S.terms[S.terms.length-1].tgt+'). Matched in both languages.', 'ok');
+    rehighlightSegments();
   } else {
     E.termTag.style.display='none';
     setStatus(E.termStatus, fileName ? 'No valid term pairs found in the file. Check the format (source, target per line/row).' : 'No terminology loaded.', fileName?'err':'');
   }
   logEvent('terminology-loaded',{file:fileName, count:S.terms.length});
+}
+/* Windows tools save term lists as UTF-8, UTF-16 ("Unicode text") or GBK (ANSI on
+   Chinese Windows); decode whichever it is so the terms actually match. */
+function decodeTermText(bytes){
+  if (bytes[0]===0xFF && bytes[1]===0xFE) return new TextDecoder('utf-16le').decode(bytes);
+  if (bytes[0]===0xFE && bytes[1]===0xFF) return new TextDecoder('utf-16be').decode(bytes);
+  if (bytes.length>3 && bytes[1]===0 && bytes[3]===0) return new TextDecoder('utf-16le').decode(bytes);
+  try{ return new TextDecoder('utf-8',{fatal:true}).decode(bytes); }
+  catch(e){ try{ return new TextDecoder('gb18030').decode(bytes); }catch(_){ return new TextDecoder('utf-8').decode(bytes); } }
+}
+/* Re-highlight rows already on screen and add their chips, so a list loaded mid-session takes effect at once. */
+function rehighlightSegments(){
+  for (const seg of S.segments){
+    if (!seg.row || seg.status!=='final') continue;
+    seg._chipsAdded=false;
+    renderSeg(seg);
+  }
 }
 async function loadTermFile(file){
   try{
@@ -1015,7 +1033,7 @@ async function loadTermFile(file){
       const rows=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], {header:1});
       pairs=rows.map(r=>({src:r[0], tgt:r[1]}));
     } else {
-      const txt=await file.text();
+      const txt=decodeTermText(new Uint8Array(await file.arrayBuffer()));
       pairs=txt.split(/\r?\n/).map(line=>{
         const parts=line.split(/\t|,|，|→/).map(s=>s.trim()).filter(Boolean);
         return {src:parts[0], tgt:parts[1]};
