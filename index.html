@@ -2,6 +2,10 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
+<!-- Deployment mode: "open" = no research features, nothing collected (public version);
+     "study" = consent, participant code and data collection (the research deployment).
+     A URL can override it for testing: ?mode=study -->
+<meta name="cai-mode" content="open">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>CAI Workspace — Computer-Assisted Interpreting Tool</title>
 <style>
@@ -169,6 +173,8 @@ summary .ico{width:16px; text-align:center; color:var(--accent); font-size:12px}
 #panelHeads .ph .tag{font-size:9.5px; padding:1px 7px; border-radius:9px; border:1px solid var(--edge2); color:var(--faint); font-weight:600}
 #segScroll{flex:1; overflow-y:auto; overflow-x:hidden; scroll-behavior:smooth; padding:6px 0 14px; font-size:var(--font-panel)}
 #segScroll::-webkit-scrollbar{width:9px}
+.rsIn{width:100%; margin-top:4px; padding:7px 9px; background:var(--bg); color:var(--text); border:1px solid var(--edge2); border-radius:8px; font:inherit}
+button.danger{background:rgba(255,90,90,.16); border-color:rgba(255,90,90,.5)}
 .segtext .draft{opacity:.62}
 #segScroll::-webkit-scrollbar-thumb{background:var(--edge2); border-radius:4px}
 #segEmpty{color:var(--faint); text-align:center; padding:40px 20px; font-size:13px; line-height:1.7}
@@ -330,6 +336,8 @@ summary .ico{width:16px; text-align:center; color:var(--accent); font-size:12px}
     <div class="body">
       <label class="fld" for="liveSource">Live input source</label>
       <select id="liveSource"></select>
+      <label class="fld studyOnly" for="srcInfo" style="margin-top:8px">What are you playing? Link or name (optional) / 正在播放的源语：链接或材料名（可选）</label>
+      <input id="srcInfo" class="rsIn studyOnly" maxlength="300" placeholder="https://… or 材料名称">
       <div class="btnGrid">
         <button id="refreshDevs">↻ Refresh devices</button>
         <button id="captureGuideBtn">? Capture guide</button>
@@ -418,6 +426,29 @@ summary .ico{width:16px; text-align:center; color:var(--accent); font-size:12px}
     </div>
   </details>
 
+  <!-- Research data -->
+  <details class="group" id="grpResearch">
+    <summary><span class="ico">🔬</span>Research / 研究参与<span class="chev">▶</span></summary>
+    <div class="body">
+      <div class="hint" style="margin-top:0">With your consent, substantial real-time sessions (a played source, ≥ 2 min with ≥ 1 min of speech) are recorded automatically and sent to the research server (a copy stays on this computer and can be exported). No audio, no microphone, no uploaded files.<br>经您同意，实时播放源语的有效使用（≥2 分钟且 ≥1 分钟有语音）会自动记录并上传到研究服务器（本机留有副本，可导出）。不含音频、麦克风输入和上传文件。</div>
+      <div class="btnGrid">
+        <button id="rsJoin" class="wide">Join study / 同意参与…</button>
+        <button id="rsExport" class="wide">⬇ Export research package (.zip)</button>
+        <button id="rsWithdraw" class="wide">Withdraw &amp; delete local data / 撤回并删除</button>
+      </div>
+      <div class="statusLine" id="rsStatus"></div>
+      <div id="usageBox" style="margin-top:12px; padding-top:10px; border-top:1px solid var(--edge)">
+        <div style="font-size:12px; color:var(--dim)">Real-time assisted use on this computer / 本机实时辅助累计使用</div>
+        <div style="display:flex; align-items:center; gap:8px; margin-top:6px">
+          <div style="flex:1; height:8px; background:var(--bg); border:1px solid var(--edge2); border-radius:4px; overflow:hidden"><div id="usageBar" style="height:100%; width:0; background:var(--accent2)"></div></div>
+          <span id="usageTxt" style="font-size:12px; font-family:ui-monospace,Menlo,monospace"></span>
+        </div>
+        <div class="hint" id="usageHint"></div>
+        <button id="signupBtn" class="wide primary" style="display:none; width:100%; margin-top:8px">Sign up for the experiment / 报名参加正式实验</button>
+      </div>
+    </div>
+  </details>
+
   <!-- Diagnostics -->
   <details class="group" id="grpDiag">
     <summary><span class="ico">🩺</span>Diagnostics<span class="chev">▶</span></summary>
@@ -497,6 +528,8 @@ summary .ico{width:16px; text-align:center; color:var(--accent); font-size:12px}
    ===================================================================== */
 
 /* ---------------- Utilities ---------------- */
+/* Bump on every change that can affect collected data; it is stored with every record. */
+const APP_VERSION='2.0.0 (2026-12-11)';
 const $ = s => document.querySelector(s);
 const $$ = s => Array.from(document.querySelectorAll(s));
 const esc = t => String(t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
@@ -557,7 +590,7 @@ const E = {};
  'termDrop','termFile','termTag','clearTerms','termStatus','sampleTerms',
  'startProc','stopProc','restartProc','procStatus','procProgWrap','procProgBar','procProgTxt',
  'dispMode','incrMode','hlToggle','autoScrollToggle','fontSize','fontVal','delaySlider','delayVal','delayHint',
- 'clearOutput','newSession','exportJson','exportCsv','sessionStatus','helpBtn','diagLog','copyDiag',
+ 'srcInfo','clearOutput','newSession','exportJson','exportCsv','sessionStatus','rsJoin','rsExport','usageBar','usageTxt','usageHint','signupBtn','rsWithdraw','rsStatus','helpBtn','diagLog','copyDiag',
  'modalBack','modal','modalTitle','modalBody','modalClose'
 ].forEach(id => E[id] = document.getElementById(id));
 
@@ -839,6 +872,7 @@ function newSegment(opts){
     numbers: [], terms: [], mtNumbers: [], mtTerms: [],
     row: null, _chipsAdded: false, _dispState: null
   }, opts||{});
+  if (typeof RS!=='undefined' && RS.ep) seg._ep=RS.ep.id;
   S.segments.push(seg);
   return seg;
 }
@@ -955,7 +989,7 @@ function addSupportChips(seg){
     S.chipSeen.add(key);
     const el=document.createElement('span');
     el.className='sChip '+cls; el.textContent=txt; if(title) el.title=title;
-    el.onclick=()=>{ if(seg.row){ seg.row.scrollIntoView({block:'center',behavior:'smooth'}); flashRow(seg.row); } };
+    el.onclick=()=>{ logEvent('chip-click',{kind:cls, chip:txt, segment:seg.id}); if(seg.row){ seg.row.scrollIntoView({block:'center',behavior:'smooth'}); flashRow(seg.row); } };
     E.supportChips.appendChild(el);
     while (E.supportChips.children.length>150) E.supportChips.removeChild(E.supportChips.firstChild);
     E.supportChips.scrollTop=E.supportChips.scrollHeight;
@@ -978,10 +1012,11 @@ function autoScroll(){
 E.segScroll.addEventListener('scroll', ()=>{
   if (performance.now()-lastAutoScroll<300) return;
   const nearBottom = E.segScroll.scrollHeight - E.segScroll.scrollTop - E.segScroll.clientHeight < 60;
+  if (!nearBottom && !userScrolledUp) logEvent('review-scroll-up');
   userScrolledUp = !nearBottom;
   E.resumeScroll.classList.toggle('on', userScrolledUp && S.display.autoscroll);
 });
-E.resumeScroll.onclick=()=>{ userScrolledUp=false; E.resumeScroll.classList.remove('on'); autoScroll(); };
+E.resumeScroll.onclick=()=>{ logEvent('review-resume-autoscroll'); userScrolledUp=false; E.resumeScroll.classList.remove('on'); autoScroll(); };
 
 /* =====================================================================
    DISPLAY CONTROLS
@@ -993,8 +1028,9 @@ function applyDisplayMode(){
 }
 E.dispMode.onchange=e=>{ S.display.mode=e.target.value; applyDisplayMode(); diag('Display mode → '+e.target.value+' (panel class: '+E.segScroll.className+', rows: '+S.segments.length+')'); logEvent('display-mode',{value:e.target.value}); };
 E.incrMode.onchange=e=>{ S.display.incr=e.target.value; diag('Incremental display → '+e.target.value); logEvent('incremental-mode',{value:e.target.value}); };
-E.hlToggle.onchange=e=>{ S.display.hl=e.target.checked; applyDisplayMode(); };
-E.autoScrollToggle.onchange=e=>{ S.display.autoscroll=e.target.checked; if(e.target.checked){userScrolledUp=false; E.resumeScroll.classList.remove('on'); autoScroll();} };
+E.hlToggle.onchange=e=>{ logEvent('highlight-toggle',{on:e.target.checked}); S.display.hl=e.target.checked; applyDisplayMode(); };
+E.autoScrollToggle.onchange=e=>{ logEvent('autoscroll-toggle',{on:e.target.checked}); S.display.autoscroll=e.target.checked; if(e.target.checked){userScrolledUp=false; E.resumeScroll.classList.remove('on'); autoScroll();} };
+E.fontSize.onchange=e=>logEvent('font-size',{px:+e.target.value});
 E.fontSize.oninput=e=>{ document.documentElement.style.setProperty('--font-panel', e.target.value+'px'); E.fontVal.textContent=e.target.value; };
 
 /* =====================================================================
@@ -1098,7 +1134,8 @@ function inputSourceType(){
 }
 function exportMeta(){
   return {
-    tool:'CAI Workspace', version:'1.0', exportedAt:new Date().toISOString(),
+    tool:'CAI Workspace', version:APP_VERSION, deployment:CAI_MODE, exportedAt:new Date().toISOString(),
+    sourceMaterial: S.sourceInfo ? (/^https?:\/\//i.test(S.sourceInfo) ? {link:S.sourceInfo} : {name:S.sourceInfo}) : null,
     operatingMode:S.mode,
     sourceLanguage:langBy(S.srcLang).name, targetLanguage:langBy(S.tgtLang).name,
     asrEngine: isSherpa() ? SHERPA_MODELS[S.asrEngine].name
@@ -1115,9 +1152,10 @@ function exportMeta(){
     latencyNote: 'Latency = display time minus source segment END time, in seconds. asrLatency uses the stabilized/final ASR display time; mtLatency uses the MT display time. Playback-mode segments report processing time, not display latency.'
   };
 }
-function exportJSON(){
-  const data={ meta:exportMeta(),
-    segments:S.segments.filter(s=>s.status==='final'||s.srcText).map(s=>({
+function sessionData(segs, events){
+  segs=segs||S.segments; events=events||S.events;
+  return { meta:exportMeta(),
+    segments:segs.filter(s=>s.status==='final'||s.srcText).map(s=>({
       id:s.id, timeline:s.timeline, status:s.status,
       sourceStart:round3(s.tStart), sourceEnd:round3(s.tEnd),
       asrText:s.srcText, mtText:s.mtText,
@@ -1127,25 +1165,33 @@ function exportJSON(){
       asrLatency: (s.tFinal!=null&&s.tEnd!=null)?round3(s.tFinal-s.tEnd):null,
       mtLatency: (s.tMT!=null&&s.tEnd!=null)?round3(s.tMT-s.tEnd):null,
       numbersInAsr:s.numbers, numbersInMt:s.mtNumbers,
-      termsMatched:s.terms.map(t=>t.src+' → '+t.tgt)
+      termsMatched:s.terms.map(t=>t.src+' → '+t.tgt),
+      ...(s.tFirstDraft!=null?{firstDraftMtDisplayAt:round3(s.tFirstDraft)}:{}),
+      ...(s.numbers&&s.numbers.length?{numberConversions:s.numbers.map(n=>({number:n, otherLanguage:convertNumber(n)}))}:{})
     })),
-    events:S.events };
+    events };
+}
+function exportJSON(){
+  const data=sessionData();
   downloadBlob(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}),
     'cai-session-'+tsName()+'.json');
   logEvent('export-json');
 }
-function exportCSVfile(){
+function sessionCSV(segs){
+  segs=segs||S.segments;
   const head=['id','timeline','status','sourceStart','sourceEnd','asrText','mtText','firstPartialAt','stabilizedAsrAt','mtDisplayAt','asrLatency','mtLatency','numbers','terms'];
   const q=v=> v==null?'':'"'+String(v).replace(/"/g,'""')+'"';
-  const rows=S.segments.filter(s=>s.srcText).map(s=>[
+  const rows=segs.filter(s=>s.srcText).map(s=>[
     s.id,s.timeline,s.status,round3(s.tStart),round3(s.tEnd),s.srcText,s.mtText,
     round3(s.tFirstPartial),round3(s.tFinal),round3(s.tMT),
     (s.tFinal!=null&&s.tEnd!=null)?round3(s.tFinal-s.tEnd):'',
     (s.tMT!=null&&s.tEnd!=null)?round3(s.tMT-s.tEnd):'',
     s.numbers.join(' | '), s.terms.map(t=>t.src+'→'+t.tgt).join(' | ')
   ].map(q).join(','));
-  downloadBlob(new Blob(['﻿'+head.join(',')+'\n'+rows.join('\n')],{type:'text/csv'}),
-    'cai-segments-'+tsName()+'.csv');
+  return '\uFEFF'+head.join(',')+'\n'+rows.join('\n');
+}
+function exportCSVfile(){
+  downloadBlob(new Blob([sessionCSV()],{type:'text/csv'}), 'cai-segments-'+tsName()+'.csv');
   logEvent('export-csv');
 }
 function tsName(){ const d=new Date(); return d.toISOString().slice(0,19).replace(/[T:]/g,'-'); }
@@ -1164,6 +1210,321 @@ E.newSession.onclick=()=>{
   setStatus(E.sessionStatus,'New session started. Settings kept.','ok');
   logEvent('new-session');
 };
+
+/* =====================================================================
+   RESEARCH DATA (consent at first visit, then automatic)
+   Recorded: only real-time assisted use of a played source — live mode with computer audio
+   or browser-tab capture and processing on. Never the microphone, never uploaded files.
+   Such use is cut into EPISODES (an episode ends when capture/processing stays off for 20 s,
+   or the source, languages or engines change). An episode is kept only if it is substantial,
+   judged by time only (sentence counts are unreliable): >= RS_MIN_EP_SEC of processing, of which
+   >= RS_MIN_SPEECH_SEC is recognized speech (sum of ASR row spans); fragments are discarded.
+   Kept episodes are stored on this computer (IndexedDB); the participant exports one ZIP.
+   ===================================================================== */
+const RS_KEY='cai-research-consent', RS_CONSENT_VERSION='3';
+const RS_URL=new URLSearchParams(location.search);
+const CAI_MODE=(RS_URL.get('mode')||(document.querySelector('meta[name=cai-mode]')||{}).content||'open').toLowerCase();
+const STUDY=CAI_MODE==='study';
+const STUDY_URL='';   // research deployment, linked from the open version as an invitation (set when it exists)
+const RS_MIN_EP_SEC=120, RS_MIN_SPEECH_SEC=60, RS_EP_GRACE_SEC=20;
+const rsLiveSource=()=> S.mode==='live' && S.cap.active && (S.cap.kind==='sysaudio'||S.cap.kind==='display');
+const RS={ consent:null, db:null, ep:null, active:false };
+try{ RS.consent=JSON.parse(localStorage.getItem(RS_KEY)||'null'); }catch(e){}
+/* ---- One anonymous ID per browser, shared by the usage counter, data collection and sign-up,
+   so a person's free-use data and later experiment data can be linked. ---- */
+const UPLOAD_URL='https://cai-research.cai-study.workers.dev';                       // research data receiver (Cloudflare Worker, see server/cloudflare); empty = keep data on this computer only
+const STUDY_CONTACT='';                    // researcher contact shown in the consent text (e.g. an e-mail address)
+const DATA_RETENTION='until the end of the research project / 保存至研究项目结束';
+const SIGNUP_URL='';                       // registration form for the formal experiment (set when ready)
+const SIGNUP_HOURS=parseFloat(RS_URL.get('hours'))||2;   // experience needed before sign-up opens
+function anonId(){ let id=localStorage.getItem('cai-anon-id');
+  if (!id){ id='A-'+crypto.getRandomValues(new Uint32Array(1))[0].toString(36).toUpperCase(); localStorage.setItem('cai-anon-id',id); }
+  return id; }
+/* A personal link ?pid=P07 from the researcher sets the participant code, so the same person is
+   recognised on every device and browser they open that link on. */
+const RS_LINK_PID=(RS_URL.get('pid')||'').replace(/[^\w\-]/g,'').slice(0,40);
+if (RS_LINK_PID) localStorage.setItem('cai-link-pid',RS_LINK_PID);
+const linkPid=()=> RS_LINK_PID || localStorage.getItem('cai-link-pid') || '';
+const rsPid=()=> linkPid() || (RS.consent&&RS.consent.code) || anonId();
+/* Usage counter: seconds of real-time assisted use. Only a number, kept on this computer. */
+let usageSec=+(localStorage.getItem('cai-usage-sec')||0), usageDirty=0;
+function usageRender(){
+  const h=usageSec/3600, need=SIGNUP_HOURS, ok=h>=need;
+  E.usageTxt.textContent=Math.floor(h)+' h '+String(Math.floor(usageSec/60)%60).padStart(2,'0')+' min';
+  E.usageBar.style.width=Math.min(100,100*h/need)+'%';
+  E.signupBtn.style.display = ok && SIGNUP_URL ? 'block' : 'none';
+  E.usageHint.innerHTML = ok
+    ? (SIGNUP_URL ? 'You can now sign up for the formal experiment. Your ID: <b>'+esc(rsPid())+'</b>. 您已可报名正式实验，编号：<b>'+esc(rsPid())+'</b>。'
+                  : 'You have enough experience for the formal experiment; registration opens soon. Your ID: <b>'+esc(rsPid())+'</b>. 您的使用经验已达标，报名即将开放。编号：<b>'+esc(rsPid())+'</b>。')
+    : 'Sign-up for the formal experiment opens after '+need+' h of real-time assisted use (computer audio or browser tab). 实时辅助（电脑音频或浏览器标签页）累计 '+need+' 小时后可报名正式实验。';
+}
+addEventListener('pagehide',()=>{ if (STUDY) localStorage.setItem('cai-usage-sec',String(usageSec)); });
+
+function rsDB(){
+  if (RS.db) return RS.db;
+  RS.db=new Promise((res,rej)=>{ const r=indexedDB.open('cai-research',1);
+    r.onupgradeneeded=()=>r.result.createObjectStore('sessions',{keyPath:'key'});
+    r.onsuccess=()=>res(r.result); r.onerror=()=>rej(r.error); });
+  return RS.db;
+}
+async function rsTx(mode,fn){ const db=await rsDB(); return new Promise((res,rej)=>{
+  const tx=db.transaction('sessions',mode), st=tx.objectStore('sessions'); const out=fn(st);
+  tx.oncomplete=()=>res(out&&out.result!==undefined?out.result:undefined); tx.onerror=()=>rej(tx.error); }); }
+async function rsAll(){ try{ return await rsTx('readonly',st=>st.getAll())||[]; }catch(e){ return []; } }
+// A change of languages, engines or the declared source material starts a new episode.
+const rsSettings=()=>{ const m=exportMeta(); return [m.sourceLanguage,m.targetLanguage,m.asrEngine,m.mtEngine,S.sourceInfo||''].join(' | '); };
+
+/* ---- episodes ---- */
+function rsEpStats(ep, segs){
+  const fin=segs.filter(s=>s.status==='final'&&s.srcText);
+  const zh=fin.filter(s=>sentenceLang(s.srcText)==='zh'), units=t=>(t.match(/[㐀-鿿]/g)||[]).length+(t.match(/[A-Za-z]+/g)||[]).length;
+  const lat=fin.map(s=>s.tMT!=null&&s.tEnd!=null?s.tMT-s.tEnd:null).filter(v=>v!=null).sort((a,b)=>a-b);
+  const mins=ep.activeSec/60;
+  const speechSec=fin.reduce((a,s)=>a+(s.tEnd!=null&&s.tStart!=null?Math.max(0,s.tEnd-s.tStart):0),0);
+  return { asrRows:fin.length, speechSeconds:+speechSec.toFixed(1), activeMinutes:+mins.toFixed(2), wallMinutes:+((Date.now()-ep.startedAt)/60000).toFixed(2),
+    zhSourceRows:zh.length, enSourceRows:fin.length-zh.length,
+    sourceUnitsPerMinute: mins? +(fin.reduce((a,s)=>a+units(s.srcText),0)/mins).toFixed(1) : null,   // CJK chars + English words
+    numbersShown:fin.reduce((a,s)=>a+s.numbers.length,0), termHits:fin.reduce((a,s)=>a+s.terms.length,0),
+    medianMtLatency: lat.length? +lat[Math.floor(lat.length/2)].toFixed(3) : null };
+}
+const rsQualifies=(ep,st)=> ep.activeSec>=RS_MIN_EP_SEC && st.speechSeconds>=RS_MIN_SPEECH_SEC;
+async function rsSaveEp(ep){
+  const segs=S.segments.filter(s=>s._ep===ep.id), st=rsEpStats(ep,segs);
+  if (!rsQualifies(ep,st)) return false;
+  const events=S.events.filter(e=>e.wall>=ep.startedIso);
+  const rec={ key:ep.id, savedAt:new Date().toISOString(), code:rsPid(), dirty:true,
+    episode:{ id:ep.id, appVersion:APP_VERSION, startedAt:ep.startedIso, captureKind:ep.captureKind, settings:ep.settings,
+              sourceMaterial: ep.source ? (/^https?:\/\//i.test(ep.source) ? {link:ep.source} : {name:ep.source}) : null, ...st,
+              terminology: S.termFileName ? {file:S.termFileName, termCount:S.terms.length, pairs:S.terms.map(t=>[t.src,t.tgt])} : null },
+    data:sessionData(segs,events), csv:sessionCSV(segs) };
+  try{ await rsTx('readwrite',x=>x.put(rec)); ep.saved=true; rsUploadSoon(); return true; }catch(e){ diag('Could not save research data: '+friendly(e),'err'); return false; }
+}
+/* ---- upload: every kept episode (and each checkpoint) is sent to UPLOAD_URL; failures are retried ---- */
+let rsUploading=false, rsUploadTimer=null;
+const rsUploadSoon=()=>{ clearTimeout(rsUploadTimer); rsUploadTimer=setTimeout(rsUpload,3000); };
+async function rsUpload(){
+  if (!STUDY || !UPLOAD_URL || !RS.consent || rsUploading || !navigator.onLine) return;
+  rsUploading=true;
+  try{
+    for (const r of await rsAll()){
+      if (!r.dirty) continue;
+      const c=RS.consent;
+      const body={ code:r.code||rsPid(), browserId:c.anonId, codesUsedInThisBrowser:codesHere(), appVersion:APP_VERSION, deployment:CAI_MODE,
+        consent:{ version:c.version, agreedAt:c.agreedAt, crossBorderStorage:!!c.crossBorder },
+        realTimeAssistedUseHours:+(usageSec/3600).toFixed(2), device:rsDevice(), episode:r.episode, data:r.data };
+      let res; try{ res=await fetch(UPLOAD_URL.replace(/\/$/,'')+'/v1/session',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)}); }catch(e){ break; }
+      if (res.ok || res.status===410 || res.status===400 || res.status===413){
+        r.dirty=false; r.uploadedAt=new Date().toISOString(); if (!res.ok) r.uploadError=res.status;
+        await rsTx('readwrite',x=>x.put(r));
+      } else break;   // 429 / 5xx: try again later
+    }
+  } finally { rsUploading=false; rsRefresh(); }
+}
+setInterval(rsUpload,60000);
+addEventListener('online',rsUpload);
+function rsDevice(){ return { browser:navigator.userAgent, platform:navigator.userAgentData?navigator.userAgentData.platform:navigator.platform,
+  screen:screen.width+'x'+screen.height, window:innerWidth+'x'+innerHeight, pixelRatio:devicePixelRatio,
+  language:navigator.language, timeZone:Intl.DateTimeFormat().resolvedOptions().timeZone }; }
+function rsEpClose(why){
+  const ep=RS.ep; if (!ep) return; RS.ep=null;
+  logEvent('episode-end',{reason:why});
+  rsSaveEp(ep).then(ok=>{ if (!ok && ep.saved) ok=true;
+    if (!ok){ const st=rsEpStats(ep,S.segments.filter(s=>s._ep===ep.id));
+      RS.lastDiscard=Math.floor(ep.activeSec/60)+':'+String(ep.activeSec%60).padStart(2,'0')+' processed, '+Math.round(st.speechSeconds)+' s speech ('+why+')'; } else RS.lastDiscard='';
+    rsRefresh(); if (ok) diag('Research: episode kept ('+why+').'); else diag('Research: short episode discarded ('+why+').'); });
+}
+// Once a second: count usage, open/close episodes, and checkpoint a substantial episode every 30 s.
+setInterval(()=>{
+  if (!STUDY) return;                       // the open version collects and counts nothing
+  const live=rsLiveSource() && S.processing && !S.cap.paused;
+  if (live){ usageSec++; if (++usageDirty>=10){ localStorage.setItem('cai-usage-sec',String(usageSec)); usageDirty=0; usageRender(); } }
+  if (!RS.consent || !RS.active) return;
+  const ep=RS.ep;
+  if (live){
+    if (ep && (S.cap.kind!==ep.captureKind || rsSettings()!==ep.settings)) rsEpClose('source or settings changed');
+    if (!RS.ep){ const now=Date.now();
+      RS.ep={ id:tsName()+'-'+Math.random().toString(36).slice(2,6), startedAt:now, startedIso:new Date(now-1000).toISOString(),
+              captureKind:S.cap.kind, settings:rsSettings(), source:S.sourceInfo||'', activeSec:0, offSec:0 };
+      logEvent('episode-start',{captureKind:S.cap.kind}); }
+    RS.ep.activeSec++; RS.ep.offSec=0;
+    if (RS.ep.activeSec%5===0) rsRefresh();
+    if (RS.ep.activeSec%30===0) rsSaveEp(RS.ep).then(ok=>{ if(ok) rsRefresh(); });
+  } else if (ep && ++ep.offSec>=RS_EP_GRACE_SEC) rsEpClose('capture or processing stopped');
+},1000);
+addEventListener('pagehide',()=>{ if (RS.ep) rsSaveEp(RS.ep); });
+
+async function rsRefresh(){
+  E.rsJoin.textContent = RS.consent ? 'Consent / 知情同意 ('+rsPid()+')' : 'Consent / 知情同意…';
+  E.rsExport.disabled = E.rsWithdraw.disabled = !RS.consent;
+  if (!RS.consent){ setStatus(E.rsStatus, RS.declined ? 'Data collection is off (you declined). / 您未同意，不采集数据。' : 'No consent yet. Nothing is collected. / 尚未同意，不采集数据。'); return; }
+  const allRecs=await rsAll(), n=allRecs.length, pend=allRecs.filter(r=>r.dirty).length;
+  const up = UPLOAD_URL && n ? (pend ? ' · '+pend+' waiting to upload / '+pend+' 段待上传' : ' · all uploaded / 已全部上传') : '';
+  const mmss=x=>Math.floor(x/60)+':'+String(Math.floor(x%60)).padStart(2,'0');
+  let cur='';
+  if (RS.ep){ const st=rsEpStats(RS.ep,S.segments.filter(s=>s._ep===RS.ep.id));
+    cur=' · this session '+mmss(RS.ep.activeSec)+' / speech '+mmss(st.speechSeconds)+' (need 2:00 / 1:00) · 本段已处理 '+mmss(RS.ep.activeSec)+'，语音 '+mmss(st.speechSeconds)+'（需 2:00 / 1:00）'; }
+  else if (RS.lastDiscard) cur=' · last session too short, not kept: '+RS.lastDiscard+' / 上一段太短，未保留：'+RS.lastDiscard;
+  if (!RS.active){ setStatus(E.rsStatus,'Not recording this visit — enter your participant code to record. '+n+' session(s) saved. / 本次未记录，输入编号后开始记录；本机已保存 '+n+' 段。'); return; }
+  setStatus(E.rsStatus,'Collecting as '+rsPid()+' · '+n+' substantial session(s) saved'+(RS.ep?' · recording now':'')+'. / 已保存 '+n+' 段有效使用'+(RS.ep?'，正在记录':'')+'。'+up+cur,'ok');
+}
+/* ---- participant code: random, given once, re-entered at every visit ----
+   7 characters from an unambiguous alphabet, the last one a check character that catches typos.
+   Data is collected only after the code was entered in this visit (RS.active). */
+const CODE_ABC='ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+function codeCheck(six){ let x=0; for (let i=0;i<6;i++) x=(x*7+CODE_ABC.indexOf(six[i])*(i+3))%31; return CODE_ABC[x]; }
+function newCode(){ const r=crypto.getRandomValues(new Uint32Array(6)); let c=''; for (const v of r) c+=CODE_ABC[v%31]; return c+codeCheck(c); }
+const fmtCode=c=>c.slice(0,4)+'-'+c.slice(4);
+function normCode(v){ const c=String(v||'').toUpperCase().replace(/[^A-Z0-9]/g,'').replace(/O/g,'0').replace(/[IL]/g,'1');
+  return c.length===7 && [...c].every(ch=>CODE_ABC.includes(ch)) && codeCheck(c.slice(0,6))===c[6] ? c : null; }
+/* Every code used in this browser is remembered, so a forgetful participant gets the same code back
+   here instead of a new one, and the researcher can merge codes that one browser used. */
+const codesHere=()=>{ try{ return JSON.parse(localStorage.getItem('cai-codes-here')||'[]'); }catch(e){ return []; } };
+function rsSetCode(code, how){
+  const h=codesHere(); if (!h.some(x=>x.code===code)){ h.push({code, firstUsed:new Date().toISOString(), how:how||'entered'}); localStorage.setItem('cai-codes-here',JSON.stringify(h)); }
+  RS.consent.code=code; localStorage.setItem(RS_KEY,JSON.stringify(RS.consent));
+  RS.active=true; logEvent('participant-code-entered'); E.modalBack.classList.remove('on'); rsRefresh(); usageRender();
+}
+function rsConsentDialog(first){
+  openModal('Free to use · research data / 免费使用 · 研究数据采集',
+   '<p>This tool is free. It is part of a research project on computer-assisted interpreting; with your consent it collects data about how you use it. 本工具免费使用，它是一项计算机辅助口译研究的一部分；经您同意，会采集您的使用数据。</p>'+
+   '<ul style="margin:8px 0 8px 18px; line-height:1.6">'+
+   '<li><b>What is collected:</b> only substantial real-time sessions (a source played on this computer or in a browser tab, at least 2 minutes long with at least 1 minute of speech): recognized and translated text, timing and latency, numbers and terms shown, which help you looked at, display settings, browser and screen size. 采集内容：仅限实时播放源语、至少 2 分钟且其中至少 1 分钟有语音的使用：识别和翻译文本、时间与延迟、显示的数字和术语、您查看了哪些提示、显示设置、浏览器和屏幕尺寸。</li>'+
+   '<li><b>Also collected:</b> the terminology list you load (its term pairs) and the source link or name you enter. 同时采集：您加载的术语表（词对）和您填写的源语链接或材料名。</li>'+
+   '<li><b>Not collected:</b> audio, microphone use, uploaded media files, name or contact details. 不采集：音频、麦克风输入、上传的音视频文件、姓名和联系方式。</li>'+
+   (UPLOAD_URL
+     ? '<li><b>Where it goes:</b> uploaded automatically to the research server, hosted by <b>Cloudflare, Inc. (USA) — outside mainland China</b>. Kept '+DATA_RETENTION+'. Only the research team can read it. 数据自动上传至研究服务器，该服务器由 <b>Cloudflare, Inc.（美国）</b>托管，<b>位于中国大陆境外</b>；仅研究团队可以查看。</li>'
+     : '<li><b>Where it goes:</b> stored on this computer; you send the exported package to the researcher. 数据保存在本机，由您导出数据包发给研究人员。</li>')+
+   (STUDY_CONTACT ? '<li>Questions or deletion requests / 咨询或删除请求：'+esc(STUDY_CONTACT)+'</li>' : '')+
+   '<li><b>Your participant code:</b> after you agree you get a short random code. Write it down: you enter it each time you open the tool (on any device) so your sessions belong together; it also links this data to the formal experiment if you sign up. 同意后您会得到一个随机编号，请记下来：每次打开工具（任何设备）都要输入它，您的数据才能归到一起；报名正式实验时也用它关联数据。</li>'+
+   '<li>You must be 18 or older to take part. 参与者须年满 18 周岁。</li>'+
+   '<li>Taking part is voluntary. You can still use the tool if you decline, and you can withdraw at any time (this deletes the data saved on this computer). 参与自愿：不同意也可以照常使用；可随时撤回，撤回会删除本机已保存的数据。</li></ul>'+
+   (UPLOAD_URL && !RS.consent ? '<label style="display:flex; gap:8px; align-items:flex-start; margin:10px 0"><input type="checkbox" id="rsXB"> <span><b>I separately agree</b> that my data is transferred to and stored on a server outside mainland China (Cloudflare, Inc., USA). <b>我单独同意</b>将我的数据传输并存储于中国大陆境外的服务器（Cloudflare, Inc.，美国）。</span></label><div id="rsXBErr" class="statusLine err"></div>' : '')+
+   '<div style="display:flex; gap:8px; justify-content:flex-end; margin-top:14px; flex-wrap:wrap">'+
+   '<button id="rsDecline">'+(RS.consent?'Close / 关闭':'Use without data collection / 不同意，仅使用')+'</button>'+
+   (RS.consent?'':'<button id="rsAgreeHave">I agree, I already have a code / 同意，我已有编号</button>')+
+   '<button id="rsAgree" class="primary">'+(RS.consent?'Enter my code / 输入编号':'I agree / 我同意')+'</button></div>');
+  $('#rsDecline').onclick=()=>{ if (!RS.consent){ RS.declined=true; localStorage.setItem('cai-research-declined','1'); } E.modalBack.classList.remove('on'); rsRefresh(); };
+  const agree=()=>{ if (!RS.consent){
+      if ($('#rsXB') && !$('#rsXB').checked){ $('#rsXBErr').textContent='Please tick the separate consent above, or choose “Use without data collection”. / 请勾选上面的单独同意，或选择「不同意，仅使用」。'; return false; }
+      RS.consent={ version:RS_CONSENT_VERSION, agreedAt:new Date().toISOString(), code:null, anonId:anonId(), crossBorder:!!($('#rsXB')&&$('#rsXB').checked) };
+      localStorage.setItem(RS_KEY,JSON.stringify(RS.consent)); localStorage.removeItem('cai-research-declined'); RS.declined=false; logEvent('research-consent'); } return true; };
+  $('#rsAgree').onclick=()=>{ const had=!!RS.consent; if (!agree()) return; had ? rsCodeDialog() : rsNewCodeDialog(); };
+  if ($('#rsAgreeHave')) $('#rsAgreeHave').onclick=()=>{ if (agree()) rsCodeDialog(); };
+}
+function rsNewCodeDialog(){
+  const code=newCode();
+  openModal('Your participant code / 您的参与者编号',
+   '<p>Write this code down (paper, notes app, or download it). You will enter it <b>every time</b> you open the tool, on any device. 请把编号记下来（纸上、备忘录或下载保存）。以后<b>每次</b>打开工具（任何设备）都要输入它。</p>'+
+   '<div style="font-family:ui-monospace,Menlo,monospace; font-size:34px; letter-spacing:.12em; text-align:center; margin:14px 0">'+fmtCode(code)+'</div>'+
+   '<div style="display:flex; gap:8px; justify-content:center"><button id="rsCopy">Copy / 复制</button><button id="rsSave">⬇ Save as file / 下载保存</button></div>'+
+   '<label style="display:block; margin:14px 0 4px">Type the code to confirm you saved it / 请输入一遍编号，确认已记下<input id="rsCodeIn" class="rsIn" autocomplete="off" style="font-family:ui-monospace,Menlo,monospace; text-transform:uppercase"></label>'+
+   '<div id="rsCodeErr" class="statusLine err"></div>'+
+   '<div style="display:flex; justify-content:flex-end; margin-top:10px"><button id="rsCodeOk" class="primary">Continue / 继续</button></div>');
+  $('#rsCopy').onclick=()=>navigator.clipboard&&navigator.clipboard.writeText(fmtCode(code));
+  $('#rsSave').onclick=()=>downloadBlob(new Blob(['CAI Workspace participant code / 参与者编号: '+fmtCode(code)+'\r\n'],{type:'text/plain'}),'cai-participant-code.txt');
+  $('#rsCodeOk').onclick=()=>{ if (normCode($('#rsCodeIn').value)!==code){ $('#rsCodeErr').textContent='That does not match the code above. / 与上面的编号不一致。'; return; } rsSetCode(code, RS.newCodeReason||'issued at consent'); RS.newCodeReason=null; };
+}
+function rsCodeDialog(){
+  openModal('Enter your participant code / 输入参与者编号',
+   '<p>Enter the code you were given the first time (e.g. K7Q4-MZH). Your usage is recorded only after you enter it. 请输入首次获得的编号（例如 K7Q4-MZH）。输入后才会记录本次使用。</p>'+
+   '<input id="rsCodeIn" class="rsIn" autocomplete="off" placeholder="XXXX-XXX" style="font-family:ui-monospace,Menlo,monospace; font-size:22px; letter-spacing:.1em; text-transform:uppercase">'+
+   '<div id="rsCodeErr" class="statusLine err"></div>'+
+   '<div style="display:flex; gap:8px; justify-content:flex-end; margin-top:12px; flex-wrap:wrap">'+
+   '<button id="rsSkip">Not this time / 本次不记录</button><button id="rsLost">I have no code / lost it — 获取新编号</button><button id="rsCodeOk" class="primary">Continue / 继续</button></div>');
+  const ok=()=>{ const c=normCode($('#rsCodeIn').value);
+    if (!c){ $('#rsCodeErr').textContent='This is not a valid code — please check for typos. / 编号无效，请检查是否输错。'; return; } rsSetCode(c); };
+  $('#rsCodeOk').onclick=ok; $('#rsCodeIn').onkeydown=e=>{ if (e.key==='Enter') ok(); };
+  $('#rsLost').onclick=()=>{
+    const h=codesHere();
+    if (h.length){   // forgot it, but this browser knows it: show it again instead of issuing a new one
+      const last=h[h.length-1].code;
+      $('#rsCodeErr').innerHTML='<span style="color:var(--text)">The code used on this computer is <b style="font-family:ui-monospace,Menlo,monospace; font-size:16px">'+fmtCode(last)+'</b> — please write it down and type it above. 本机使用过的编号是 <b>'+fmtCode(last)+'</b>，请记下并在上方输入。</span>';
+      return;
+    }
+    if (!$('#rsLost').dataset.armed){   // new device and no code: warn once before splitting the data
+      $('#rsLost').dataset.armed='1'; $('#rsLost').textContent='Confirm: get a new code / 确认获取新编号';
+      $('#rsCodeErr').textContent='If you already have a code from another device, please find it. 如果您在别的设备上已有编号，请找回它。';
+      return;
+    }
+    RS.newCodeReason='new code on a device without a code (participant had none or lost it)'; rsNewCodeDialog();
+  };
+  $('#rsSkip').onclick=()=>{ RS.active=false; logEvent('participant-code-skipped'); E.modalBack.classList.remove('on'); rsRefresh(); };
+  setTimeout(()=>$('#rsCodeIn')&&$('#rsCodeIn').focus(),50);
+}
+/* Minimal ZIP writer (stored, no compression) — keeps the page dependency-free. */
+const CRC_T=(()=>{ const t=new Uint32Array(256); for(let n=0;n<256;n++){ let c=n; for(let k=0;k<8;k++) c=c&1?0xEDB88320^(c>>>1):c>>>1; t[n]=c>>>0; } return t; })();
+function crc32(b){ let c=0xFFFFFFFF; for (let i=0;i<b.length;i++) c=CRC_T[(c^b[i])&255]^(c>>>8); return (c^0xFFFFFFFF)>>>0; }
+function makeZip(files){
+  const enc=new TextEncoder(), parts=[], central=[]; let off=0;
+  const d=new Date(), dt=((d.getHours()<<11)|(d.getMinutes()<<5)|(d.getSeconds()>>1)), dd=(((d.getFullYear()-1980)<<9)|((d.getMonth()+1)<<5)|d.getDate());
+  for (const f of files){
+    const name=enc.encode(f.name), data=typeof f.data==='string'?enc.encode(f.data):f.data, crc=crc32(data);
+    const h=new DataView(new ArrayBuffer(30)); h.setUint32(0,0x04034b50,true); h.setUint16(4,20,true); h.setUint16(6,0x0800,true);
+    h.setUint16(10,dt,true); h.setUint16(12,dd,true); h.setUint32(14,crc,true); h.setUint32(18,data.length,true); h.setUint32(22,data.length,true); h.setUint16(26,name.length,true);
+    parts.push(h.buffer,name,data);
+    const c=new DataView(new ArrayBuffer(46)); c.setUint32(0,0x02014b50,true); c.setUint16(4,20,true); c.setUint16(6,20,true); c.setUint16(8,0x0800,true);
+    c.setUint16(12,dt,true); c.setUint16(14,dd,true); c.setUint32(16,crc,true); c.setUint32(20,data.length,true); c.setUint32(24,data.length,true); c.setUint16(28,name.length,true); c.setUint32(42,off,true);
+    central.push(c.buffer,name); off+=30+name.length+data.length;
+  }
+  const csize=central.reduce((a,b)=>a+(b.byteLength!==undefined?b.byteLength:b.length),0);
+  const e=new DataView(new ArrayBuffer(22)); e.setUint32(0,0x06054b50,true); e.setUint16(8,files.length,true); e.setUint16(10,files.length,true); e.setUint32(12,csize,true); e.setUint32(16,off,true);
+  return new Blob([...parts,...central,e.buffer],{type:'application/zip'});
+}
+async function rsExport(){
+  if (RS.ep) await rsSaveEp(RS.ep);
+  const all=(await rsAll()).sort((a,b)=>a.key<b.key?-1:1);
+  if (!all.length){ setStatus(E.rsStatus,'No substantial sessions saved yet. / 还没有保存的有效使用。','err'); return; }
+  const c=RS.consent;
+  const manifest={ tool:'CAI Workspace', page:location.origin+location.pathname, exportedAt:new Date().toISOString(),
+    participant:rsPid(), participantCode:c.code||null, codeSource: linkPid()?'personal link':(c.code?'random code given at consent, re-entered at each visit':'none (browser ID only)'),
+    browserId:c.anonId, codesUsedInThisBrowser:codesHere(),
+    realTimeAssistedUseHours:+(usageSec/3600).toFixed(2),
+    consent:{ version:c.version, agreedAt:c.agreedAt, audio:false },
+    device:{ browser:navigator.userAgent, platform:navigator.userAgentData?navigator.userAgentData.platform:navigator.platform,
+             screen:screen.width+'x'+screen.height, window:innerWidth+'x'+innerHeight, pixelRatio:devicePixelRatio,
+             language:navigator.language, timeZone:Intl.DateTimeFormat().resolvedOptions().timeZone },
+    inclusionRules:{ source:'live computer audio or browser tab capture with processing on (no microphone, no uploaded files)',
+      minActiveSeconds:RS_MIN_EP_SEC, minRecognizedSpeechSeconds:RS_MIN_SPEECH_SEC, episodeEndsAfterOffSeconds:RS_EP_GRACE_SEC, episodeEndsOnSettingsChange:true },
+    sessions: all.map(r=>({ file:'sessions/'+r.key+'.json', ...r.episode })) };
+  const files=[{name:'manifest.json',data:JSON.stringify(manifest,null,2)},
+    {name:'README.txt',data:'CAI Workspace research package\r\nParticipant: '+rsPid()+'\r\nSessions: '+all.length+'\r\nSend this ZIP file to the researcher. / 请把这个 ZIP 文件发给研究人员。\r\nNo audio is included. / 不含任何音频。\r\n'}];
+  for (const r of all){ files.push({name:'sessions/'+r.key+'.json',data:JSON.stringify({episode:r.episode,...r.data},null,2)}); files.push({name:'sessions/'+r.key+'.csv',data:r.csv}); }
+  downloadBlob(makeZip(files),'cai-research-'+rsPid()+'-'+tsName()+'.zip');
+  logEvent('research-export',{sessions:all.length});
+  setStatus(E.rsStatus,'Package downloaded ('+all.length+' sessions). Send the ZIP to the researcher. / 已下载，请把 ZIP 发给研究人员。','ok');
+}
+async function rsWithdraw(){
+  if (UPLOAD_URL && RS.consent){   // delete on the server first; keep everything if that fails, so the participant can retry
+    const codes=[...new Set([rsPid(), ...codesHere().map(x=>x.code)].filter(Boolean))];
+    let ok=false; try{ const r=await fetch(UPLOAD_URL.replace(/\/$/,'')+'/v1/withdraw',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({codes})}); ok=r.ok; }catch(e){}
+    if (!ok){ setStatus(E.rsStatus,'Could not reach the research server to delete your data. Check the connection and try again. / 无法连接研究服务器删除数据，请检查网络后重试。','err'); return; }
+  }
+  RS.ep=null;
+  try{ await rsTx('readwrite',st=>st.clear()); }catch(e){}
+  localStorage.removeItem(RS_KEY); localStorage.setItem('cai-research-declined','1'); RS.consent=null; RS.declined=true;
+  logEvent('research-withdraw'); rsRefresh();
+  setStatus(E.rsStatus,(UPLOAD_URL?'Withdrawn. Your data was deleted from the research server and this computer; nothing more is collected. / 已撤回，研究服务器和本机上的数据均已删除，不再采集。':'Withdrawn. All research data on this computer was deleted; nothing more is collected. / 已撤回，本机数据已全部删除，不再采集。'),'ok');
+}
+E.srcInfo.onchange=()=>{ S.sourceInfo=E.srcInfo.value.trim(); logEvent('source-material',{value:S.sourceInfo}); };
+E.rsJoin.onclick=()=> RS.consent && !RS.active && !linkPid() ? rsCodeDialog() : rsConsentDialog(false);
+E.signupBtn.onclick=()=>{ window.open(SIGNUP_URL+(SIGNUP_URL.includes('?')?'&':'?')+'id='+encodeURIComponent(rsPid())+'&hours='+(usageSec/3600).toFixed(1),'_blank','noopener'); };
+E.rsExport.onclick=rsExport;
+E.rsWithdraw.onclick=()=>{ E.rsWithdraw.dataset.armed ? (delete E.rsWithdraw.dataset.armed, rsWithdraw())
+  : (E.rsWithdraw.dataset.armed='1', E.rsWithdraw.textContent='Click again to delete / 再点一次确认删除', setTimeout(()=>{ delete E.rsWithdraw.dataset.armed; E.rsWithdraw.innerHTML='Withdraw &amp; delete local data / 撤回并删除'; },4000)); };
+RS.declined=!!localStorage.getItem('cai-research-declined');
+if (!STUDY){
+  // Open version: hide every research control; at most an invitation link to the research version.
+  const g=$('#grpResearch');
+  if (STUDY_URL) g.innerHTML='<div class="body" style="padding:10px 12px"><a href="'+STUDY_URL+'" target="_blank" rel="noopener">Want to help our research? Use the research version → / 愿意参与研究？使用研究版 →</a></div>';
+  else g.style.display='none';
+  $$('.studyOnly').forEach(el=>el.style.display='none');
+} else {
+rsRefresh(); usageRender();
+// First visit: consent. Later visits: enter the participant code (a personal ?pid= link skips this).
+if (linkPid() && RS.consent){ RS.active=true; rsRefresh(); }
+else if (!RS.consent && !RS.declined) setTimeout(()=>rsConsentDialog(true),400);
+else if (RS.consent) setTimeout(rsCodeDialog,400);
+}
 
 /* =====================================================================
    MODE SWITCHING + CONTROL STATES
@@ -1235,7 +1596,7 @@ function goFullscreen(){
   if (document.fullscreenElement) document.exitFullscreen();
   else $('#stage').requestFullscreen().catch(()=>showBanner('Fullscreen unavailable','Your browser blocked fullscreen. Try pressing F11 instead.','warn'));
 }
-E.fsBtn.onclick=goFullscreen; E.fsMini.onclick=goFullscreen;
+E.fsBtn.onclick=()=>{ logEvent('fullscreen'); goFullscreen(); }; E.fsMini.onclick=E.fsBtn.onclick;
 document.addEventListener('fullscreenchange',()=>{
   const fs=!!document.fullscreenElement;
   E.fsBtn.textContent = fs?'⛶ Exit fullscreen':'⛶ Fullscreen';
@@ -2636,7 +2997,7 @@ function mainLoop(){
   requestAnimationFrame(mainLoop);
 }
 (function boot(){
-  diag('Tool loaded — build 2026-07-03g');
+  diag('Tool loaded — version '+APP_VERSION);
   populateLangs();
   listDevices(false);
   updateEngineKeyUI();
