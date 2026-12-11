@@ -1225,7 +1225,12 @@ const SIGNUP_HOURS=parseFloat(RS_URL.get('hours'))||2;   // experience needed be
 function anonId(){ let id=localStorage.getItem('cai-anon-id');
   if (!id){ id='A-'+crypto.getRandomValues(new Uint32Array(1))[0].toString(36).toUpperCase(); localStorage.setItem('cai-anon-id',id); }
   return id; }
-const rsPid=()=> (RS.consent&&RS.consent.code) || anonId();
+/* A personal link ?pid=P07 from the researcher sets the participant code, so the same person is
+   recognised on every device and browser they open that link on. */
+const RS_LINK_PID=(RS_URL.get('pid')||'').replace(/[^\w\-]/g,'').slice(0,40);
+if (RS_LINK_PID) localStorage.setItem('cai-link-pid',RS_LINK_PID);
+const linkPid=()=> RS_LINK_PID || localStorage.getItem('cai-link-pid') || '';
+const rsPid=()=> (RS.consent&&RS.consent.code) || linkPid() || anonId();
 /* Usage counter: seconds of real-time assisted use. Only a number, kept on this computer. */
 let usageSec=+(localStorage.getItem('cai-usage-sec')||0), usageDirty=0;
 function usageRender(){
@@ -1273,7 +1278,7 @@ async function rsSaveEp(ep){
   const events=S.events.filter(e=>e.wall>=ep.startedIso);
   const rec={ key:ep.id, savedAt:new Date().toISOString(),
     episode:{ id:ep.id, startedAt:ep.startedIso, captureKind:ep.captureKind, settings:ep.settings, ...st,
-              terminology: S.termFileName ? {termCount:S.terms.length} : null },
+              terminology: S.termFileName ? {file:S.termFileName, termCount:S.terms.length, pairs:S.terms.map(t=>[t.src,t.tgt])} : null },
     data:sessionData(segs,events), csv:sessionCSV(segs) };
   try{ await rsTx('readwrite',x=>x.put(rec)); ep.saved=true; return true; }catch(e){ diag('Could not save research data: '+friendly(e),'err'); return false; }
 }
@@ -1313,16 +1318,18 @@ function rsConsentDialog(first){
    '<p>This tool is free. It is part of a research project on computer-assisted interpreting; with your consent it collects data about how you use it. 本工具免费使用，它是一项计算机辅助口译研究的一部分；经您同意，会采集您的使用数据。</p>'+
    '<ul style="margin:8px 0 8px 18px; line-height:1.6">'+
    '<li><b>What is collected:</b> only substantial real-time sessions (a source played on this computer or in a browser tab, at least 2 minutes long with at least 1 minute of speech): recognized and translated text, timing and latency, numbers and terms shown, which help you looked at, display settings, browser and screen size. 采集内容：仅限实时播放源语、至少 2 分钟且其中至少 1 分钟有语音的使用：识别和翻译文本、时间与延迟、显示的数字和术语、您查看了哪些提示、显示设置、浏览器和屏幕尺寸。</li>'+
-   '<li><b>Not collected:</b> audio, microphone use, uploaded files, your glossary file, name or contact details. 不采集：音频、麦克风输入、上传的文件、术语表原文、姓名和联系方式。</li>'+
+   '<li><b>Also collected:</b> the terminology list you load (its term pairs). 同时采集：您加载的术语表（词对）。</li>'+
+   '<li><b>Not collected:</b> audio, microphone use, uploaded media files, name or contact details. 不采集：音频、麦克风输入、上传的音视频文件、姓名和联系方式。</li>'+
    '<li><b>Where it goes:</b> stored on this computer; you send the exported package to the researcher. 数据保存在本机，由您导出数据包发给研究人员。</li>'+
    '<li>If you later sign up for the formal experiment, the same ID links this data to your experiment data. 若您之后报名正式实验，同一编号会把这些数据与实验数据关联。</li>'+
    '<li>Taking part is voluntary. You can still use the tool if you decline, and you can withdraw at any time (this deletes the data saved on this computer). 参与自愿：不同意也可以照常使用；可随时撤回，撤回会删除本机已保存的数据。</li></ul>'+
-   '<label style="display:block; margin:10px 0">Participant code from the researcher (optional) / 研究人员给的编号（可选）<br><input id="rsCode" class="rsIn" maxlength="40" value="'+esc(c.code||'')+'" placeholder="e.g. P07"></label>'+
+   (linkPid() ? '<p>Your participant code (from your personal link): <b>'+esc(linkPid())+'</b>. Use the same link on every device. 您的参与者编号（来自专属链接）：<b>'+esc(linkPid())+'</b>。换设备时请用同一个链接打开。</p>'
+     : '<label style="display:block; margin:10px 0">Participant code from the researcher, if you have one. Enter the same code on every device and browser. / 研究人员给您的编号（如有）。在每台设备、每个浏览器上都填同一个编号。<br><input id="rsCode" class="rsIn" maxlength="40" value="'+esc(c.code||'')+'" placeholder="e.g. P07"></label>')+
    '<div style="display:flex; gap:8px; justify-content:flex-end; margin-top:14px">'+
    '<button id="rsDecline">'+(RS.consent?'Keep current / 保持':'Use without data collection / 不同意，仅使用')+'</button><button id="rsAgree" class="primary">I agree / 我同意</button></div>');
   $('#rsDecline').onclick=()=>{ if (!RS.consent){ RS.declined=true; localStorage.setItem('cai-research-declined','1'); } E.modalBack.classList.remove('on'); rsRefresh(); };
   $('#rsAgree').onclick=()=>{
-    const code=$('#rsCode').value.trim().replace(/[^\w\-]/g,'').slice(0,40);
+    const code=linkPid() || ($('#rsCode')?$('#rsCode').value:'').trim().replace(/[^\w\-]/g,'').slice(0,40);
     RS.consent={ version:RS_CONSENT_VERSION, agreedAt:new Date().toISOString(), code, anonId:anonId() };
     localStorage.setItem(RS_KEY,JSON.stringify(RS.consent)); localStorage.removeItem('cai-research-declined'); RS.declined=false;
     E.modalBack.classList.remove('on'); logEvent('research-consent'); rsRefresh(); usageRender();
@@ -1353,7 +1360,8 @@ async function rsExport(){
   if (!all.length){ setStatus(E.rsStatus,'No substantial sessions saved yet. / 还没有保存的有效使用。','err'); return; }
   const c=RS.consent;
   const manifest={ tool:'CAI Workspace', page:location.origin+location.pathname, exportedAt:new Date().toISOString(),
-    participant:rsPid(), participantCode:c.code||null, anonymousId:c.anonId,
+    participant:rsPid(), participantCode:c.code||null, codeSource: linkPid()?'personal link':(c.code?'entered':'none (browser ID only)'),
+    browserId:c.anonId,
     realTimeAssistedUseHours:+(usageSec/3600).toFixed(2),
     consent:{ version:c.version, agreedAt:c.agreedAt, audio:false },
     device:{ browser:navigator.userAgent, platform:navigator.userAgentData?navigator.userAgentData.platform:navigator.platform,
