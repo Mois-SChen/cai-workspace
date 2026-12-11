@@ -430,7 +430,7 @@ button.danger{background:rgba(255,90,90,.16); border-color:rgba(255,90,90,.5)}
   <details class="group" id="grpResearch">
     <summary><span class="ico">🔬</span>Research / 研究参与<span class="chev">▶</span></summary>
     <div class="body">
-      <div class="hint" style="margin-top:0">With your consent, substantial real-time sessions (a played source, ≥ 2 min with ≥ 1 min of speech) are recorded automatically and stored <b>on this computer</b>; export one package and send it to the researcher. No audio, no microphone, no uploaded files.<br>经您同意，实时播放源语的有效使用（≥2 分钟且 ≥1 分钟有语音）会自动记录并保存在<b>本机</b>，由您导出后发给研究人员。不含音频、麦克风输入和上传文件。</div>
+      <div class="hint" style="margin-top:0">With your consent, substantial real-time sessions (a played source, ≥ 2 min with ≥ 1 min of speech) are recorded automatically and sent to the research server (a copy stays on this computer and can be exported). No audio, no microphone, no uploaded files.<br>经您同意，实时播放源语的有效使用（≥2 分钟且 ≥1 分钟有语音）会自动记录并上传到研究服务器（本机留有副本，可导出）。不含音频、麦克风输入和上传文件。</div>
       <div class="btnGrid">
         <button id="rsJoin" class="wide">Join study / 同意参与…</button>
         <button id="rsExport" class="wide">⬇ Export research package (.zip)</button>
@@ -1328,7 +1328,10 @@ function rsDevice(){ return { browser:navigator.userAgent, platform:navigator.us
 function rsEpClose(why){
   const ep=RS.ep; if (!ep) return; RS.ep=null;
   logEvent('episode-end',{reason:why});
-  rsSaveEp(ep).then(ok=>{ if (!ok && ep.saved) ok=true; rsRefresh(); if (ok) diag('Research: episode kept ('+why+').'); else diag('Research: short episode discarded ('+why+').'); });
+  rsSaveEp(ep).then(ok=>{ if (!ok && ep.saved) ok=true;
+    if (!ok){ const st=rsEpStats(ep,S.segments.filter(s=>s._ep===ep.id));
+      RS.lastDiscard=Math.floor(ep.activeSec/60)+':'+String(ep.activeSec%60).padStart(2,'0')+' processed, '+Math.round(st.speechSeconds)+' s speech ('+why+')'; } else RS.lastDiscard='';
+    rsRefresh(); if (ok) diag('Research: episode kept ('+why+').'); else diag('Research: short episode discarded ('+why+').'); });
 }
 // Once a second: count usage, open/close episodes, and checkpoint a substantial episode every 30 s.
 setInterval(()=>{
@@ -1344,6 +1347,7 @@ setInterval(()=>{
               captureKind:S.cap.kind, settings:rsSettings(), source:S.sourceInfo||'', activeSec:0, offSec:0 };
       logEvent('episode-start',{captureKind:S.cap.kind}); }
     RS.ep.activeSec++; RS.ep.offSec=0;
+    if (RS.ep.activeSec%5===0) rsRefresh();
     if (RS.ep.activeSec%30===0) rsSaveEp(RS.ep).then(ok=>{ if(ok) rsRefresh(); });
   } else if (ep && ++ep.offSec>=RS_EP_GRACE_SEC) rsEpClose('capture or processing stopped');
 },1000);
@@ -1354,9 +1358,14 @@ async function rsRefresh(){
   E.rsExport.disabled = E.rsWithdraw.disabled = !RS.consent;
   if (!RS.consent){ setStatus(E.rsStatus, RS.declined ? 'Data collection is off (you declined). / 您未同意，不采集数据。' : 'No consent yet. Nothing is collected. / 尚未同意，不采集数据。'); return; }
   const allRecs=await rsAll(), n=allRecs.length, pend=allRecs.filter(r=>r.dirty).length;
-  const up = UPLOAD_URL ? (pend ? ' · '+pend+' waiting to upload / '+pend+' 段待上传' : ' · all uploaded / 已全部上传') : '';
+  const up = UPLOAD_URL && n ? (pend ? ' · '+pend+' waiting to upload / '+pend+' 段待上传' : ' · all uploaded / 已全部上传') : '';
+  const mmss=x=>Math.floor(x/60)+':'+String(Math.floor(x%60)).padStart(2,'0');
+  let cur='';
+  if (RS.ep){ const st=rsEpStats(RS.ep,S.segments.filter(s=>s._ep===RS.ep.id));
+    cur=' · this session '+mmss(RS.ep.activeSec)+' / speech '+mmss(st.speechSeconds)+' (need 2:00 / 1:00) · 本段已处理 '+mmss(RS.ep.activeSec)+'，语音 '+mmss(st.speechSeconds)+'（需 2:00 / 1:00）'; }
+  else if (RS.lastDiscard) cur=' · last session too short, not kept: '+RS.lastDiscard+' / 上一段太短，未保留：'+RS.lastDiscard;
   if (!RS.active){ setStatus(E.rsStatus,'Not recording this visit — enter your participant code to record. '+n+' session(s) saved. / 本次未记录，输入编号后开始记录；本机已保存 '+n+' 段。'); return; }
-  setStatus(E.rsStatus,'Collecting as '+rsPid()+' · '+n+' substantial session(s) saved on this computer'+(RS.ep?' · recording now':'')+'. / 本机已保存 '+n+' 段有效使用'+(RS.ep?'，正在记录':'')+'。'+up,'ok');
+  setStatus(E.rsStatus,'Collecting as '+rsPid()+' · '+n+' substantial session(s) saved'+(RS.ep?' · recording now':'')+'. / 已保存 '+n+' 段有效使用'+(RS.ep?'，正在记录':'')+'。'+up+cur,'ok');
 }
 /* ---- participant code: random, given once, re-entered at every visit ----
    7 characters from an unambiguous alphabet, the last one a check character that catches typos.
