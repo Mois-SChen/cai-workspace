@@ -422,7 +422,7 @@ button.danger{background:rgba(255,90,90,.16); border-color:rgba(255,90,90,.5)}
 
   <!-- Research data -->
   <details class="group" id="grpResearch">
-    <summary><span class="ico">🔬</span>Research data (opt-in)<span class="chev">▶</span></summary>
+    <summary><span class="ico">🔬</span>Research / 研究参与<span class="chev">▶</span></summary>
     <div class="body">
       <div class="hint" style="margin-top:0">For study participants. Only <b>interpreting tasks</b> you start and finish here are recorded — ordinary use is never saved. Data stays <b>on this computer</b>; you export one package and send it to the researcher.<br>供研究参与者使用：只记录您在这里开始并完成的<b>口译任务</b>，平时使用不保存。数据只在本机，由您导出后发给研究人员。</div>
       <div class="btnGrid">
@@ -432,6 +432,15 @@ button.danger{background:rgba(255,90,90,.16); border-color:rgba(255,90,90,.5)}
         <button id="rsWithdraw" class="wide">Withdraw &amp; delete local data / 撤回并删除</button>
       </div>
       <div class="statusLine" id="rsStatus"></div>
+      <div id="usageBox" style="margin-top:12px; padding-top:10px; border-top:1px solid var(--edge)">
+        <div style="font-size:12px; color:var(--dim)">Real-time assisted use on this computer / 本机实时辅助累计使用</div>
+        <div style="display:flex; align-items:center; gap:8px; margin-top:6px">
+          <div style="flex:1; height:8px; background:var(--bg); border:1px solid var(--edge2); border-radius:4px; overflow:hidden"><div id="usageBar" style="height:100%; width:0; background:var(--accent2)"></div></div>
+          <span id="usageTxt" style="font-size:12px; font-family:ui-monospace,Menlo,monospace"></span>
+        </div>
+        <div class="hint" id="usageHint"></div>
+        <button id="signupBtn" class="wide primary" style="display:none; width:100%; margin-top:8px">Sign up for the experiment / 报名参加正式实验</button>
+      </div>
     </div>
   </details>
 
@@ -574,7 +583,7 @@ const E = {};
  'termDrop','termFile','termTag','clearTerms','termStatus','sampleTerms',
  'startProc','stopProc','restartProc','procStatus','procProgWrap','procProgBar','procProgTxt',
  'dispMode','incrMode','hlToggle','autoScrollToggle','fontSize','fontVal','delaySlider','delayVal','delayHint',
- 'clearOutput','newSession','exportJson','exportCsv','sessionStatus','rsJoin','rsTask','rsExport','rsWithdraw','rsStatus','helpBtn','diagLog','copyDiag',
+ 'clearOutput','newSession','exportJson','exportCsv','sessionStatus','rsJoin','rsTask','rsExport','usageBar','usageTxt','usageHint','signupBtn','rsWithdraw','rsStatus','helpBtn','diagLog','copyDiag',
  'modalBack','modal','modalTitle','modalBody','modalClose'
 ].forEach(id => E[id] = document.getElementById(id));
 
@@ -1209,6 +1218,34 @@ function parseLen(v){ v=String(v||'').trim(); if(!v) return null;
   return sec>0?sec:null; }
 const fmtLen=sec=>Math.floor(sec/60)+':'+String(Math.round(sec%60)).padStart(2,'0');
 const RS={ consent:null, db:null, task:null };
+/* ---- One anonymous ID per browser, shared by usage counting, the exploration study and sign-up,
+   so a person's exploration tasks and later experiment data can be linked. ---- */
+const SIGNUP_URL='';                       // registration form for the formal experiment (set when ready)
+const SIGNUP_HOURS=parseFloat(RS_URL.get('hours'))||2;   // experience needed before sign-up opens
+function anonId(){ let id=localStorage.getItem('cai-anon-id');
+  if (!id){ id='A-'+crypto.getRandomValues(new Uint32Array(1))[0].toString(36).toUpperCase(); localStorage.setItem('cai-anon-id',id); }
+  return id; }
+/* Usage counter: seconds of real-time assisted use (live mode, computer audio or tab capture,
+   processing on). Only a number is kept, on this computer; nothing about the content. */
+let usageSec=+(localStorage.getItem('cai-usage-sec')||0), usageDirty=0;
+function usageRender(){
+  const h=usageSec/3600, need=SIGNUP_HOURS;
+  E.usageTxt.textContent=Math.floor(h)+' h '+String(Math.floor(usageSec/60)%60).padStart(2,'0')+' min';
+  E.usageBar.style.width=Math.min(100,100*h/need)+'%';
+  const ok=h>=need;
+  E.signupBtn.style.display = ok && SIGNUP_URL ? 'block' : 'none';
+  E.usageHint.innerHTML = ok
+    ? (SIGNUP_URL ? 'You can now sign up for the formal experiment. Your ID: <b>'+esc(RS.consent?RS.consent.participant:anonId())+'</b>. 您已可报名正式实验，编号：<b>'+esc(RS.consent?RS.consent.participant:anonId())+'</b>。'
+                  : 'You have enough experience for the formal experiment; registration opens soon. Your ID: <b>'+esc(anonId())+'</b>. 您的使用经验已达标，报名即将开放。编号：<b>'+esc(anonId())+'</b>。')
+    : 'Sign-up for the formal experiment opens after '+need+' h of real-time assisted use (computer audio or browser tab). Only the time is counted, on this computer. 实时辅助（电脑音频或浏览器标签页）累计 '+need+' 小时后可报名正式实验；只在本机计时，不记录内容。';
+}
+setInterval(()=>{
+  if (rsLiveSource() && S.processing && !S.cap.paused){
+    usageSec++; usageDirty++;
+    if (usageDirty>=10){ localStorage.setItem('cai-usage-sec',String(usageSec)); usageDirty=0; usageRender(); }
+  }
+},1000);
+addEventListener('pagehide',()=>localStorage.setItem('cai-usage-sec',String(usageSec)));
 try{ RS.consent=JSON.parse(localStorage.getItem(RS_KEY)||'null'); }catch(e){}
 function rsDB(){
   if (RS.db) return RS.db;
@@ -1255,6 +1292,7 @@ function rsConsentDialog(){
    '<li><b>Stored only on this computer.</b> Nothing is uploaded; you decide when to send the package to the researcher. 数据只保存在本机，不会上传，由您决定何时发送。</li>'+
    '<li><b>Usage data:</b> task length, engines, languages, browser, latency per sentence, buttons used, your answers after each task. 使用数据：任务时长、引擎、语言、浏览器、每句延迟、使用的功能、任务后的问卷回答。</li>'+
    '<li><b>No audio is ever saved.</b> 不保存任何音频。</li>'+
+   '<li>If you later sign up for the formal experiment, the same ID links these tasks to your experiment data. 若您之后报名正式实验，同一编号会把这些任务与实验数据关联。</li>'+
    '<li>You can withdraw at any time; this deletes everything saved on this computer. 可随时撤回，撤回会删除本机保存的全部数据。</li></ul>'+
    '<label style="display:flex; gap:8px; align-items:flex-start; margin:10px 0"><input type="checkbox" id="rsText"'+(c.text?' checked':'')+'> <span>Also save the recognized and translated <b>text</b> (may contain what was said). 同时保存识别和翻译的<b>文本</b>（可能包含讲话内容）。</span></label>'+
    '<label style="display:block; margin:10px 0">Participant code from the researcher (optional) / 研究人员给的编号（可选）<br><input id="rsCode" class="rsIn" maxlength="40" value="'+esc(c.code||'')+'" placeholder="e.g. P07"></label>'+
@@ -1263,7 +1301,7 @@ function rsConsentDialog(){
   $('#rsDecline').onclick=()=>E.modalBack.classList.remove('on');
   $('#rsAgree').onclick=()=>{
     const code=$('#rsCode').value.trim().replace(/[^\w\-]/g,'').slice(0,40);
-    const anon=(RS.consent&&RS.consent.anonId)||('A-'+crypto.getRandomValues(new Uint32Array(1))[0].toString(36).toUpperCase());
+    const anon=(RS.consent&&RS.consent.anonId)||anonId();
     RS.consent={ version:RS_CONSENT_VERSION, agreedAt:new Date().toISOString(), text:$('#rsText').checked, code, anonId:anon, participant: code||anon };
     localStorage.setItem(RS_KEY,JSON.stringify(RS.consent));
     E.modalBack.classList.remove('on'); logEvent('research-consent',{text:RS.consent.text}); rsRefresh();
@@ -1370,6 +1408,7 @@ async function rsExport(){
   const c=RS.consent;
   const manifest={ tool:'CAI Workspace', page:location.origin+location.pathname, exportedAt:new Date().toISOString(),
     participant:c.participant, participantCode:c.code||null, anonymousId:c.anonId,
+    realTimeAssistedUseHours:+(usageSec/3600).toFixed(2),
     consent:{ version:c.version, agreedAt:c.agreedAt, scopes: c.text?['usage','text']:['usage'], audio:false },
     browser:navigator.userAgent, language:navigator.language, timeZone:Intl.DateTimeFormat().resolvedOptions().timeZone,
     completenessRules:{ liveSourceOnly:'computer audio or browser tab capture (no microphone, no uploaded files)',
@@ -1389,6 +1428,8 @@ async function rsWithdraw(){
   setStatus(E.rsStatus,'Withdrawn. All research data on this computer was deleted. / 已撤回，本机数据已全部删除。','ok');
 }
 E.rsJoin.onclick=rsConsentDialog;
+E.signupBtn.onclick=()=>{ const id=RS.consent?RS.consent.participant:anonId();
+  window.open(SIGNUP_URL+(SIGNUP_URL.includes('?')?'&':'?')+'id='+encodeURIComponent(id)+'&hours='+(usageSec/3600).toFixed(1),'_blank','noopener'); };
 E.rsTask.onclick=()=>RS.task ? rsEndDialog() : rsStartDialog();
 E.rsExport.onclick=rsExport;
 E.rsWithdraw.onclick=()=>{ E.rsWithdraw.dataset.armed ? (delete E.rsWithdraw.dataset.armed, rsWithdraw())
@@ -1398,7 +1439,7 @@ addEventListener('pagehide',rsSaveDraft);
 addEventListener('beforeunload',e=>{ if (RS.task){ e.preventDefault(); e.returnValue=''; } });
 // A task left running when the page closed cannot be complete: drop its draft.
 rsTx('readwrite',st=>st.delete('draft')).catch(()=>{});
-rsRefresh();
+rsRefresh(); usageRender();
 
 /* =====================================================================
    MODE SWITCHING + CONTROL STATES
