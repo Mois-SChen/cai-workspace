@@ -10,6 +10,6 @@ CAI Workspace — browser-based Computer-Assisted Interpreting practice tool (li
 
 One page, one engine catalog; each mode shows only the engines that apply and remembers its own choice.
 
-- **CASI — simultaneous** (default): the low-latency live/playback workflow above.
 - **CACI — consecutive**: *phase 1* captures the source (tab, system audio or microphone) and shows a live transcript as notes, while the audio is kept in the tab's memory; *phase 2* recognizes the whole passage again with a separate, quality-first ASR engine (free: same in-browser model on whole utterances, or in-browser Whisper; with a key: Groq/OpenAI Whisper, SiliconFlow SenseVoice, custom) and translates each sentence with the preceding text as context. A button switches between phase-1 notes and the phase-2 result.
 - **CAST — sight translation**: paste text, or load/paste/photograph an image and run OCR (free: Tesseract.js in the browser; with a key: GLM-4.6V-Flash (free model), Qwen-VL-OCR, OpenAI vision, custom). The OCR text can be corrected, then it is shown sentence by sentence with an MT reference. No ASR.
+- **CASI — simultaneous** (default): the low-latency live/playback workflow above.
