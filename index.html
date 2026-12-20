@@ -51,14 +51,13 @@ label.fld{display:block; color:var(--dim); font-size:12px; margin:8px 0 3px}
 #modeExplain,#taskExplain{font-size:11.5px; color:var(--faint); line-height:1.45; margin-bottom:10px; padding:0 2px}
 .modeSwitch.three{grid-template-columns:1fr 1fr 1fr}
 .modeSwitch.three button{font-size:12px; line-height:1.25}
-.modeSwitch.three button small{display:block; font-weight:500; font-size:10.5px; opacity:.8}
 textarea{font:inherit; color:var(--text); background:var(--bg2); border:1px solid var(--edge2); border-radius:8px; padding:7px 8px; width:100%; resize:vertical; line-height:1.5}
 textarea:focus{outline:1px solid var(--accent)}
 #castImg{width:100%; height:100%; display:none; background:#0b0f18; object-fit:contain; cursor:zoom-in}
 #sourceArea.cast-big{height:min(70vh,680px)}
 #sourceArea.cast-big #castImg{cursor:zoom-out}
 .segRow.para{border-top:2px solid var(--edge2)}
-#segScroll.caci-final .segRow.ph1, #segScroll.caci-notes .segRow.ph2{display:none}
+#segScroll.caci-final.has-ph2 .segRow.ph1, #segScroll.caci-notes .segRow.ph2{display:none}
 
 details.group{border:1px solid var(--edge); border-radius:var(--radius); background:var(--panel); margin-bottom:8px}
 details.group>summary{list-style:none; cursor:pointer; padding:9px 12px; font-weight:600; font-size:12.5px; color:var(--text); display:flex; align-items:center; gap:7px; user-select:none}
@@ -246,9 +245,9 @@ summary .ico{width:16px; text-align:center; color:var(--accent); font-size:12px}
   </div>
 
   <div class="modeSwitch three" id="taskSwitch">
-    <button id="taskCasiBtn" class="active" title="Computer-assisted simultaneous interpreting">CASI<small>同传 · simultaneous</small></button>
-    <button id="taskCaciBtn" title="Computer-assisted consecutive interpreting">CACI<small>交传 · consecutive</small></button>
-    <button id="taskCastBtn" title="Computer-assisted sight translation">CAST<small>视译 · sight</small></button>
+    <button id="taskCasiBtn" class="active" title="CASI — computer-assisted simultaneous interpreting">SI 同传</button>
+    <button id="taskCaciBtn" title="CACI — computer-assisted consecutive interpreting">CI 交传</button>
+    <button id="taskCastBtn" title="CAST — computer-assisted sight translation">ST 视译</button>
   </div>
   <div id="taskExplain"></div>
   <div id="liveModeWrap">
@@ -279,14 +278,14 @@ summary .ico{width:16px; text-align:center; color:var(--accent); font-size:12px}
       <div id="asrBlock">
       <label class="fld" for="asrEngine" id="asrLabel">ASR engine (speech recognition)</label>
       <select id="asrEngine">
-        <option value="sherpa-stream">免 key · 浏览器内流式识别 中英双语（Zipformer）— all sources + files, free, recommended</option>
-        <option value="sherpa-stream-yue">免 key · 浏览器内流式识别 中/粤/英（Paraformer）— all sources + files, free</option>
-        <option value="webspeech">Browser Speech (Web Speech API) — live mic, free</option>
-        <option value="whisper">Whisper (in-browser, local) — all sources + files, free</option>
-        <option value="openai-asr">OpenAI Whisper API — API key</option>
-        <option value="groq-asr">Groq Whisper — API key, fast, free tier</option>
-        <option value="sf-asr">SiliconFlow SenseVoice — API key, strong Chinese</option>
-        <option value="custom-asr">Custom OpenAI-compatible ASR — API key</option>
+        <option value="sherpa-stream">【中英混合】浏览器内流式识别 Zipformer — 免 key，推荐</option>
+        <option value="sherpa-stream-yue">【中粤英混合】浏览器内流式识别 Paraformer — 免 key</option>
+        <option value="sf-asr">【自动识别语种】硅基流动 SenseVoice — 需 key，中文强</option>
+        <option value="webspeech">【单语·只认源语】浏览器 Web Speech — 免 key，仅麦克风</option>
+        <option value="whisper">【单语·只认源语】Whisper 浏览器内 — 免 key，较慢</option>
+        <option value="groq-asr">【单语·只认源语】Groq Whisper — 需 key，有免费额度</option>
+        <option value="openai-asr">【单语·只认源语】OpenAI Whisper API — 需 key</option>
+        <option value="custom-asr">【单语·只认源语】自定义 OpenAI 兼容 ASR — 需 key</option>
       </select>
       <div id="asrKeyRow" style="display:none">
         <label class="fld">API key — <span id="asrKeyName"></span></label>
@@ -296,6 +295,7 @@ summary .ico{width:16px; text-align:center; color:var(--accent); font-size:12px}
         <label class="fld">Base URL (OpenAI-compatible)</label>
         <input type="text" id="asrBase" placeholder="https://host/v1" autocomplete="off">
       </div>
+      <div class="hint" id="asrLangHint"></div>
       <div id="whisperModelRow">
         <label class="fld" for="whisperModel">Whisper model (first use downloads it, then cached)</label>
         <select id="whisperModel">
@@ -307,14 +307,15 @@ summary .ico{width:16px; text-align:center; color:var(--accent); font-size:12px}
       <div id="caciAsrRow" style="display:none">
         <label class="fld" for="caciAsrEngine">Phase 2 ASR — final transcript (best quality, latency ignored)</label>
         <select id="caciAsrEngine">
-          <option value="sherpa-offline">免 key · same in-browser model, re-run on whole utterances — free, fast</option>
-          <option value="whisper">免 key · Whisper (in-browser, model below) — free, slow on CPU</option>
-          <option value="groq-asr">Groq Whisper large-v3 — API key, free tier</option>
-          <option value="openai-asr">OpenAI Whisper API — API key</option>
-          <option value="sf-asr">SiliconFlow SenseVoice — API key, strong Chinese</option>
-          <option value="custom-asr">Custom OpenAI-compatible ASR — API key</option>
-          <option value="same">Keep the phase-1 transcript (no re-recognition) — instant</option>
+          <option value="sherpa-offline">【中英混合】同一浏览器内模型，按整句重新识别 — 免 key，快</option>
+          <option value="sf-asr">【自动识别语种】硅基流动 SenseVoice — 需 key，中文强</option>
+          <option value="whisper">【单语·只认源语】Whisper 浏览器内（模型见下）— 免 key，CPU 上慢</option>
+          <option value="groq-asr">【单语·只认源语】Groq Whisper large-v3 — 需 key，有免费额度</option>
+          <option value="openai-asr">【单语·只认源语】OpenAI Whisper API — 需 key</option>
+          <option value="custom-asr">【单语·只认源语】自定义 OpenAI 兼容 ASR — 需 key</option>
+          <option value="same">沿用第一阶段文字（不重新识别）— 立即完成</option>
         </select>
+        <div class="hint" id="caciLangHint"></div>
         <div id="caciKeyRow" style="display:none">
           <label class="fld">API key — <span id="caciKeyName"></span></label>
           <input type="password" id="caciKey" placeholder="Paste API key" autocomplete="off">
@@ -665,6 +666,7 @@ const E = {};
  'caciAsrRow','caciAsrEngine','caciKeyRow','caciKeyName','caciKey','caciModel','caciBase',
  'ocrRow','ocrEngine','ocrKeyRow','ocrKeyName','ocrKey','ocrModel','ocrBase',
  'grpCaci','grpCast','grpProc','caciMt1','caciStart','caciEnd','caciRerun','caciNew','caciView','caciStatus',
+ 'asrLangHint','caciLangHint',
  'castText','castDrop','castFile','castCam','castImgTag','castClearImg','castCamBtn','castOcrBtn','castGo','castClear','castStatus','castImg'
 ].forEach(id => E[id] = document.getElementById(id));
 
@@ -1390,11 +1392,11 @@ function onLangChange(which){
     showBanner('Languages swapped','Source and target languages must be different, so the other side was switched automatically.','warn');
   }
   S.srcLang=E.srcLang.value; S.tgtLang=E.tgtLang.value;
-  updateLangLabels(); logEvent('language-change',{source:S.srcLang,target:S.tgtLang});
+  updateLangLabels(); filterEnginesByLang(); logEvent('language-change',{source:S.srcLang,target:S.tgtLang});
 }
 E.srcLang.onchange=()=>onLangChange('src');
 E.tgtLang.onchange=()=>onLangChange('tgt');
-E.swapLang.onclick=()=>{ const s=S.srcLang; E.srcLang.value=S.tgtLang; E.tgtLang.value=s; S.srcLang=E.srcLang.value; S.tgtLang=E.tgtLang.value; updateLangLabels(); logEvent('language-swap',{source:S.srcLang,target:S.tgtLang}); };
+E.swapLang.onclick=()=>{ const s=S.srcLang; E.srcLang.value=S.tgtLang; E.tgtLang.value=s; S.srcLang=E.srcLang.value; S.tgtLang=E.tgtLang.value; updateLangLabels(); filterEnginesByLang(); logEvent('language-swap',{source:S.srcLang,target:S.tgtLang}); };
 /* =====================================================================
    LIVE MODE — capture, metering, VAD segmentation, streaming ASR
    ===================================================================== */
@@ -2109,6 +2111,46 @@ const ASR_PROVIDERS={
   'sf-asr':{name:'SiliconFlow SenseVoice', base:'https://api.siliconflow.cn/v1', model:'FunAudioLLM/SenseVoiceSmall', verbose:false},
   'custom-asr':{name:'Custom OpenAI-compatible ASR', base:'', model:'whisper-1', verbose:false}
 };
+/* Language ability of each ASR engine. langs:null = any language in LANGS.
+   mixed:true = hears both languages of the pair in one stream, so each sentence is
+   translated in the direction actually spoken. Otherwise only the source language is recognized. */
+const ASR_LANGS={
+  'sherpa-stream':{langs:['zh','en'], mixed:true},
+  'sherpa-stream-yue':{langs:['zh','en'], mixed:true},
+  'sherpa-offline':{langs:['zh','en'], mixed:true},
+  'sf-asr':{langs:['zh','en'], mixed:true},
+  webspeech:{langs:null}, whisper:{langs:null}, 'groq-asr':{langs:null}, 'openai-asr':{langs:null}, 'custom-asr':{langs:null}, same:{langs:null}
+};
+/* MT engines: all listed engines translate both directions of every pair in LANGS. Add a
+   langs list here when a new language is not supported by an engine. */
+const MT_LANGS={};
+function engineFits(table,id){
+  const e=table[id]; if (!e || !e.langs) return true;
+  return e.langs.includes(S.srcLang) && e.langs.includes(S.tgtLang);
+}
+function asrMixed(id){ const e=ASR_LANGS[id]; return !!(e && e.mixed && engineFits(ASR_LANGS,id)); }
+function filterEnginesByLang(){
+  for (const [sel,table,key] of [[E.asrEngine,ASR_LANGS,'asrEngine'],[E.caciAsrEngine,ASR_LANGS,'caciAsr'],[E.mtEngine,MT_LANGS,'mtEngine']]){
+    for (const o of sel.options) o.hidden=!engineFits(table,o.value);
+    if (sel.selectedOptions[0] && sel.selectedOptions[0].hidden){
+      const first=Array.from(sel.options).find(o=>!o.hidden);
+      if (first){ sel.value=first.value; S[key]=first.value; if (key!=='caciAsr') invalidateEngines(); }
+    }
+  }
+  updateLangHints();
+}
+function asrHint(id){
+  const s=langBy(S.srcLang).name, t=langBy(S.tgtLang).name;
+  if (id==='same') return '直接使用第一阶段的文字。';
+  return asrMixed(id)
+    ? '中英混合：同一段音频里 '+s+' 和 '+t+' 都能识别，每句按实际说的语言自动决定翻译方向。'
+    : '单语：只识别源语（'+s+'）。说 '+t+' 的部分识别不准，需要时请交换方向。';
+}
+function updateLangHints(){
+  if (!E.asrLangHint) return;
+  E.asrLangHint.textContent=asrHint(S.asrEngine);
+  E.caciLangHint.textContent=asrHint(S.caciAsr);
+}
 const isCloudASR=()=>!!ASR_PROVIDERS[S.asrEngine];
 const isLlmMT=()=>!['google','mymemory','chrome-mt'].includes(S.mtEngine);
 const isSherpa=()=>!!SHERPA_MODELS[S.asrEngine];
@@ -2268,7 +2310,7 @@ async function applyGlossary(mt, terms, from, to){
    sentence is translated in the direction of the language actually spoken.
    A sentence in the target language is translated back into the source language
    Terminology pairs apply in both directions. */
-const autoDir=()=>isSherpa() || S.task==='cast';
+const autoDir=()=>asrMixed(S.asrEngine) || S.task==='cast';
 function sentenceLang(text){
   if (!autoDir()) return S.srcLang;
   const langs=[S.srcLang,S.tgtLang];
@@ -2372,7 +2414,7 @@ async function initEngines(){
 }
 E.initEngines.onclick=initEngines;
 function invalidateEngines(){ S.ready.asr=false; S.ready.mt=false; setStatus(E.initStatus,'Engine selection changed — press “Initialize engines”.'); refreshControls(); }
-E.asrEngine.onchange=e=>{ S.asrEngine=e.target.value; updateEngineKeyUI(); invalidateEngines(); refreshControls(); };
+E.asrEngine.onchange=e=>{ S.asrEngine=e.target.value; updateEngineKeyUI(); updateLangHints(); invalidateEngines(); refreshControls(); };
 E.whisperModel.onchange=e=>{ S.whisperModel=e.target.value; if(S.asrEngine==='whisper') invalidateEngines(); };
 E.mtEngine.onchange=e=>{ S.mtEngine=e.target.value; S.termMTCache={}; updateEngineKeyUI(); invalidateEngines(); };
 
@@ -2763,13 +2805,13 @@ document.addEventListener('keydown',e=>{ if(e.key==='Escape') E.modalBack.classL
    ===================================================================== */
 const TASK_INFO={
   casi:{badge:null, explain:'CASI — computer-assisted simultaneous interpreting. Lowest latency: text and translation appear while the speaker talks.'},
-  caci:{badge:'CACI · consecutive', explain:'CACI — computer-assisted consecutive interpreting. Phase 1: listen while a live transcript serves as notes. Phase 2: the whole passage is recognized and translated again for the best quality; time does not matter.'},
-  cast:{badge:'CAST · sight translation', explain:'CAST — computer-assisted sight translation. Paste text, or load a photo/scan (OCR turns it into text); the source is shown sentence by sentence with an MT reference. No speech recognition.'}
+  caci:{badge:'CI 交传', explain:'CACI — computer-assisted consecutive interpreting. Phase 1: listen while a live transcript serves as notes. Phase 2: the whole passage is recognized and translated again for the best quality; time does not matter.'},
+  cast:{badge:'ST 视译', explain:'CAST — computer-assisted sight translation. Paste text, or load a photo/scan (OCR turns it into text); the source is shown sentence by sentence with an MT reference. No speech recognition.'}
 };
 function updateBadge(){
   const b=TASK_INFO[S.task].badge;
   if (b){ E.modeBadge.className=S.task; E.modeBadge.textContent=b; }
-  else { E.modeBadge.className=S.mode; E.modeBadge.textContent= S.mode==='live'?'CASI · live':'CASI · playback'; }
+  else { E.modeBadge.className=S.mode; E.modeBadge.textContent= S.mode==='live'?'SI 同传 · Live':'SI 同传 · Playback'; }
 }
 function setTask(task){
   if (task===S.task) return;
@@ -2826,7 +2868,7 @@ function applyTaskLayout(){
   $('#srcLangLabel').parentNode.firstChild.textContent = t==='cast' ? 'Text · ' : 'ASR · ';
   E.segScroll.classList.toggle('caci-final', t==='caci' && S.caci.view==='final');
   E.segScroll.classList.toggle('caci-notes', t==='caci' && S.caci.view==='notes');
-  updateBadge(); updateEngineKeyUI(); updateSourceArea(); refreshChips(); refreshControls();
+  updateBadge(); updateEngineKeyUI(); updateLangHints(); updateSourceArea(); refreshChips(); refreshControls();
 }
 E.taskCasiBtn.onclick=()=>setTask('casi');
 E.taskCaciBtn.onclick=()=>setTask('caci');
@@ -2875,7 +2917,7 @@ const syncCaciKeys=bindKeyRow(E.caciKeyRow,E.caciKeyName,E.caciKey,E.caciModel,E
 const syncOcrKeys=bindKeyRow(E.ocrKeyRow,E.ocrKeyName,E.ocrKey,E.ocrModel,E.ocrBase,()=>S.ocrEngine,OCR_PROVIDERS);
 const _updateEngineKeyUI=updateEngineKeyUI;
 updateEngineKeyUI=function(){ _updateEngineKeyUI(); syncCaciKeys(); syncOcrKeys(); };
-E.caciAsrEngine.onchange=e=>{ S.caciAsr=e.target.value; updateEngineKeyUI(); refreshControls(); };
+E.caciAsrEngine.onchange=e=>{ S.caciAsr=e.target.value; updateEngineKeyUI(); updateLangHints(); refreshControls(); };
 E.ocrEngine.onchange=e=>{ S.ocrEngine=e.target.value; updateEngineKeyUI(); };
 
 /* =====================================================================
@@ -2894,6 +2936,7 @@ function caciPCM(){
 }
 function caciSetView(v){
   S.caci.view=v;
+  E.segScroll.classList.toggle('has-ph2', S.segments.some(x=>x.phase===2) || S.caci.running);
   E.segScroll.classList.toggle('caci-final', v==='final');
   E.segScroll.classList.toggle('caci-notes', v==='notes');
   refreshControls();
@@ -2905,8 +2948,8 @@ async function caciStart(){
   if (!(S.ready.asr&&S.ready.mt)){ setStatus(E.caciStatus,'Capture is on. Press “Initialize engines”, then “Start phase 1” again.','err'); refreshControls(); return; }
   // a new passage starts with an empty output
   if (C.samples || S.segments.length) caciReset(true);
-  C.phase=1; C.chunks=[]; C.samples=0; C.view='final';
-  caciSetView('final');
+  C.phase=1; C.chunks=[]; C.samples=0;
+  caciSetView('notes');
   startLiveProcessing();
   if (!S.processing){ C.phase=0; return; }
   C.startT=liveT();
@@ -3249,6 +3292,7 @@ function mainLoop(){
   listDevices(false);
   updateEngineKeyUI();
   E.grpMedia.style.display='none';
+  filterEnginesByLang();
   applyTaskLayout();
   refreshChips(); refreshControls();
   setStatus(E.sessionStatus,'Session started '+S.sessionStart.toLocaleTimeString());
