@@ -245,9 +245,9 @@ summary .ico{width:16px; text-align:center; color:var(--accent); font-size:12px}
   </div>
 
   <div class="modeSwitch three" id="taskSwitch">
-    <button id="taskCasiBtn" class="active" title="CASI — computer-assisted simultaneous interpreting">SI 同传</button>
-    <button id="taskCaciBtn" title="CACI — computer-assisted consecutive interpreting">CI 交传</button>
+    <button id="taskCaciBtn" class="active" title="CACI — computer-assisted consecutive interpreting">CI 交传</button>
     <button id="taskCastBtn" title="CAST — computer-assisted sight translation">ST 视译</button>
+    <button id="taskCasiBtn" title="CASI — computer-assisted simultaneous interpreting">SI 同传</button>
   </div>
   <div id="taskExplain"></div>
   <div id="liveModeWrap">
@@ -613,7 +613,7 @@ const langBy = c => LANGS.find(l=>l.code===c);
 
 /* ---------------- Global state ---------------- */
 const S = {
-  task: 'casi',                       // 'casi' (simultaneous) | 'caci' (consecutive) | 'cast' (sight translation)
+  task: 'caci',                       // 'casi' (simultaneous) | 'caci' (consecutive) | 'cast' (sight translation)
   mode: 'live',                       // 'live' | 'playback'  (CASI only; CACI and CAST run as 'live')
   caciAsr: 'sherpa-offline', ocrEngine: 'tesseract',
   caci: { phase:0, chunks:[], samples:0, running:false, view:'final', abort:false },
@@ -3294,6 +3294,7 @@ function mainLoop(){
   E.grpMedia.style.display='none';
   filterEnginesByLang();
   applyTaskLayout();
+  E.segEmpty.innerHTML=emptyText();
   refreshChips(); refreshControls();
   setStatus(E.sessionStatus,'Session started '+S.sessionStart.toLocaleTimeString());
   if (!navigator.mediaDevices) showBanner('Limited environment','This browser cannot capture audio (no secure context?). Playback mode still works. For live capture, open the file in Chrome or Edge.','warn');
