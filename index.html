@@ -48,7 +48,17 @@ label.fld{display:block; color:var(--dim); font-size:12px; margin:8px 0 3px}
 .modeSwitch{display:grid; grid-template-columns:1fr 1fr; background:var(--bg); border:1px solid var(--edge2); border-radius:10px; padding:3px; gap:3px; margin-bottom:10px}
 .modeSwitch button{border:none; background:transparent; padding:8px 4px; border-radius:7px; color:var(--dim); font-weight:600}
 .modeSwitch button.active{background:var(--accent2); color:#fff}
-#modeExplain{font-size:11.5px; color:var(--faint); line-height:1.45; margin-bottom:10px; padding:0 2px}
+#modeExplain,#taskExplain{font-size:11.5px; color:var(--faint); line-height:1.45; margin-bottom:10px; padding:0 2px}
+.modeSwitch.three{grid-template-columns:1fr 1fr 1fr}
+.modeSwitch.three button{font-size:12px; line-height:1.25}
+.modeSwitch.three button small{display:block; font-weight:500; font-size:10.5px; opacity:.8}
+textarea{font:inherit; color:var(--text); background:var(--bg2); border:1px solid var(--edge2); border-radius:8px; padding:7px 8px; width:100%; resize:vertical; line-height:1.5}
+textarea:focus{outline:1px solid var(--accent)}
+#castImg{width:100%; height:100%; display:none; background:#0b0f18; object-fit:contain; cursor:zoom-in}
+#sourceArea.cast-big{height:min(70vh,680px)}
+#sourceArea.cast-big #castImg{cursor:zoom-out}
+.segRow.para{border-top:2px solid var(--edge2)}
+#segScroll.caci-final .segRow.ph1, #segScroll.caci-notes .segRow.ph2{display:none}
 
 details.group{border:1px solid var(--edge); border-radius:var(--radius); background:var(--panel); margin-bottom:8px}
 details.group>summary{list-style:none; cursor:pointer; padding:9px 12px; font-weight:600; font-size:12.5px; color:var(--text); display:flex; align-items:center; gap:7px; user-select:none}
@@ -95,6 +105,8 @@ summary .ico{width:16px; text-align:center; color:var(--accent); font-size:12px}
 #modeBadge{flex:0 0 auto; font-size:11px; font-weight:700; letter-spacing:.06em; padding:4px 10px; border-radius:20px; text-transform:uppercase}
 #modeBadge.live{background:rgba(61,220,151,.15); color:var(--ok); border:1px solid rgba(61,220,151,.4)}
 #modeBadge.playback{background:rgba(77,163,255,.14); color:var(--accent); border:1px solid rgba(77,163,255,.4)}
+#modeBadge.caci{background:rgba(255,194,71,.13); color:#ffd27a; border:1px solid rgba(255,194,71,.4)}
+#modeBadge.cast{background:rgba(124,92,255,.16); color:#b9a6ff; border:1px solid rgba(124,92,255,.45)}
 #chips{display:flex; gap:6px; flex:1; flex-wrap:wrap; min-width:0}
 .chip{font-size:11px; padding:3px 9px; border-radius:20px; border:1px solid var(--edge2); color:var(--dim); background:var(--panel); white-space:nowrap; display:inline-flex; align-items:center; gap:5px}
 .chip .dot{width:7px; height:7px; border-radius:50%; background:var(--faint)}
@@ -233,11 +245,19 @@ summary .ico{width:16px; text-align:center; color:var(--accent); font-size:12px}
     <div><h1>CAI Workspace</h1><div class="sub">Computer-Assisted Interpreting</div></div>
   </div>
 
+  <div class="modeSwitch three" id="taskSwitch">
+    <button id="taskCasiBtn" class="active" title="Computer-assisted simultaneous interpreting">CASI<small>同传 · simultaneous</small></button>
+    <button id="taskCaciBtn" title="Computer-assisted consecutive interpreting">CACI<small>交传 · consecutive</small></button>
+    <button id="taskCastBtn" title="Computer-assisted sight translation">CAST<small>视译 · sight</small></button>
+  </div>
+  <div id="taskExplain"></div>
+  <div id="liveModeWrap">
   <div class="modeSwitch">
     <button id="modeLiveBtn" class="active">● Live</button>
     <button id="modePlaybackBtn">▶ Playback</button>
   </div>
   <div id="modeExplain">Live mode processes a real-time audio stream (microphone, input device, tab/screen audio) with the system's actual ASR/MT delay.</div>
+  </div>
 
   <!-- Languages -->
   <details class="group" open id="grpLang">
@@ -256,7 +276,8 @@ summary .ico{width:16px; text-align:center; color:var(--accent); font-size:12px}
   <details class="group" open id="grpEngines">
     <summary><span class="ico">①</span>ASR &amp; MT engines — initialize first<span class="chev">▶</span></summary>
     <div class="body">
-      <label class="fld" for="asrEngine">ASR engine (speech recognition)</label>
+      <div id="asrBlock">
+      <label class="fld" for="asrEngine" id="asrLabel">ASR engine (speech recognition)</label>
       <select id="asrEngine">
         <option value="sherpa-stream">免 key · 浏览器内流式识别 中英双语（Zipformer）— all sources + files, free, recommended</option>
         <option value="sherpa-stream-yue">免 key · 浏览器内流式识别 中/粤/英（Paraformer）— all sources + files, free</option>
@@ -283,7 +304,46 @@ summary .ico{width:16px; text-align:center; color:var(--accent); font-size:12px}
           <option value="small">small — most accurate, slower (~250 MB)</option>
         </select>
       </div>
-      <label class="fld" for="mtEngine">MT engine (machine translation)</label>
+      <div id="caciAsrRow" style="display:none">
+        <label class="fld" for="caciAsrEngine">Phase 2 ASR — final transcript (best quality, latency ignored)</label>
+        <select id="caciAsrEngine">
+          <option value="sherpa-offline">免 key · same in-browser model, re-run on whole utterances — free, fast</option>
+          <option value="whisper">免 key · Whisper (in-browser, model below) — free, slow on CPU</option>
+          <option value="groq-asr">Groq Whisper large-v3 — API key, free tier</option>
+          <option value="openai-asr">OpenAI Whisper API — API key</option>
+          <option value="sf-asr">SiliconFlow SenseVoice — API key, strong Chinese</option>
+          <option value="custom-asr">Custom OpenAI-compatible ASR — API key</option>
+          <option value="same">Keep the phase-1 transcript (no re-recognition) — instant</option>
+        </select>
+        <div id="caciKeyRow" style="display:none">
+          <label class="fld">API key — <span id="caciKeyName"></span></label>
+          <input type="password" id="caciKey" placeholder="Paste API key" autocomplete="off">
+          <label class="fld">Model</label>
+          <input type="text" id="caciModel" autocomplete="off">
+          <label class="fld">Base URL (OpenAI-compatible)</label>
+          <input type="text" id="caciBase" placeholder="https://host/v1" autocomplete="off">
+        </div>
+      </div>
+      </div>
+      <div id="ocrRow" style="display:none">
+        <label class="fld" for="ocrEngine">OCR engine (image → text)</label>
+        <select id="ocrEngine">
+          <option value="tesseract">免 key · Tesseract.js (in-browser OCR) — free, recommended for clean print</option>
+          <option value="glm-vision">智谱 GLM-4.6V-Flash — FREE model (one-time free API key), handles photos well</option>
+          <option value="qwen-ocr">通义 Qwen-VL-OCR — API key</option>
+          <option value="openai-vision">OpenAI GPT vision — API key</option>
+          <option value="custom-ocr">Custom OpenAI-compatible vision model — API key</option>
+        </select>
+        <div id="ocrKeyRow" style="display:none">
+          <label class="fld">API key — <span id="ocrKeyName"></span></label>
+          <input type="password" id="ocrKey" placeholder="Paste API key" autocomplete="off">
+          <label class="fld">Model</label>
+          <input type="text" id="ocrModel" autocomplete="off">
+          <label class="fld">Base URL (OpenAI-compatible)</label>
+          <input type="text" id="ocrBase" placeholder="https://host/v1" autocomplete="off">
+        </div>
+      </div>
+      <label class="fld" for="mtEngine" id="mtLabel">MT engine (machine translation)</label>
       <select id="mtEngine">
         <option value="chrome-mt">免 key · Chrome/Edge 内置翻译（本机运行）— free, recommended</option>
         <option value="google">Google Translate (free)</option>
@@ -357,6 +417,41 @@ summary .ico{width:16px; text-align:center; color:var(--accent); font-size:12px}
   </details>
 
   <!-- Processing -->
+  <details class="group" open id="grpCaci" style="display:none">
+    <summary><span class="ico">③</span>Consecutive (CACI) — two phases<span class="chev">▶</span></summary>
+    <div class="body">
+      <div class="hint">Phase 1: choose a source above, then press “Start phase 1”. The live transcript is your notes; the source audio is kept only in this tab’s memory. Phase 2: press “End source → phase 2”. The whole passage is recognized and translated again with the phase-2 engines for the best result.</div>
+      <div class="row" style="justify-content:space-between; margin-top:8px"><span style="font-size:12px; color:var(--dim)">Show MT during phase 1</span>
+        <label class="switch"><input type="checkbox" id="caciMt1" checked><span class="tr"></span></label></div>
+      <div class="btnGrid">
+        <button id="caciStart" class="primary wide">● Start phase 1 (listen + notes)</button>
+        <button id="caciEnd" class="primary wide">■ End source → phase 2 (final ASR + MT)</button>
+        <button id="caciRerun">↻ Re-run phase 2</button>
+        <button id="caciNew" class="danger">New passage</button>
+        <button id="caciView" class="wide">Show phase-1 notes</button>
+      </div>
+      <div class="statusLine" id="caciStatus">Phase 1 not started.</div>
+    </div>
+  </details>
+
+  <details class="group" open id="grpCast" style="display:none">
+    <summary><span class="ico">②</span>Sight translation (CAST) — source text<span class="chev">▶</span></summary>
+    <div class="body">
+      <textarea id="castText" rows="8" placeholder="Paste or type the source text here, or load an image below and run OCR (you can correct the OCR text here before translating)."></textarea>
+      <div class="dropZone" id="castDrop"><span class="big">🖼</span>Drop or paste (Ctrl+V) an image, or click to choose<br>photo, screenshot or scanned page</div>
+      <input type="file" id="castFile" accept="image/*" style="display:none">
+      <input type="file" id="castCam" accept="image/*" capture="environment" style="display:none">
+      <div id="castImgTag" class="fileTag" style="display:none"><span>🖼</span><span class="nm"></span><button class="x" id="castClearImg" title="Remove image">✕</button></div>
+      <div class="btnGrid">
+        <button id="castCamBtn">📷 Take photo</button>
+        <button id="castOcrBtn">Run OCR → text</button>
+        <button id="castGo" class="primary wide">Translate sentence by sentence</button>
+        <button id="castClear" class="wide danger">Clear text, image and output</button>
+      </div>
+      <div class="statusLine" id="castStatus">Paste text or load an image.</div>
+    </div>
+  </details>
+
   <details class="group" open id="grpProc">
     <summary><span class="ico">③</span>Processing — start ASR + MT<span class="chev">▶</span></summary>
     <div class="body">
@@ -445,6 +540,7 @@ summary .ico{width:16px; text-align:center; color:var(--accent); font-size:12px}
   <section id="sourceArea">
     <video id="player" controls playsinline controlslist="nofullscreen noremoteplayback" disablepictureinpicture></video>
     <video id="liveVideo" muted playsinline></video>
+    <img id="castImg" alt="Source image" title="Click to enlarge / shrink">
     <div id="audioBox">
       <div class="abTop">
         <span id="inputDot"></span>
@@ -516,7 +612,13 @@ const langBy = c => LANGS.find(l=>l.code===c);
 
 /* ---------------- Global state ---------------- */
 const S = {
-  mode: 'live',                       // 'live' | 'playback'
+  task: 'casi',                       // 'casi' (simultaneous) | 'caci' (consecutive) | 'cast' (sight translation)
+  mode: 'live',                       // 'live' | 'playback'  (CASI only; CACI and CAST run as 'live')
+  caciAsr: 'sherpa-offline', ocrEngine: 'tesseract',
+  caci: { phase:0, chunks:[], samples:0, running:false, view:'final', abort:false },
+  cast: { img:null, imgUrl:null, busy:false },
+  taskEngines: {},                    // remembered engine choice per mode
+  stash: {},                          // output kept per mode while another mode is shown
   srcLang: 'en', tgtLang: 'zh',
   asrEngine: 'sherpa-stream', mtEngine: 'chrome-mt', whisperModel: 'base',
   ready: { asr:false, mt:false },
@@ -558,7 +660,12 @@ const E = {};
  'startProc','stopProc','restartProc','procStatus','procProgWrap','procProgBar','procProgTxt',
  'dispMode','incrMode','hlToggle','autoScrollToggle','fontSize','fontVal','delaySlider','delayVal','delayHint',
  'clearOutput','newSession','exportJson','exportCsv','sessionStatus','helpBtn','diagLog','copyDiag',
- 'modalBack','modal','modalTitle','modalBody','modalClose'
+ 'modalBack','modal','modalTitle','modalBody','modalClose',
+ 'taskCasiBtn','taskCaciBtn','taskCastBtn','taskExplain','liveModeWrap','asrBlock','asrLabel','mtLabel',
+ 'caciAsrRow','caciAsrEngine','caciKeyRow','caciKeyName','caciKey','caciModel','caciBase',
+ 'ocrRow','ocrEngine','ocrKeyRow','ocrKeyName','ocrKey','ocrModel','ocrBase',
+ 'grpCaci','grpCast','grpProc','caciMt1','caciStart','caciEnd','caciRerun','caciNew','caciView','caciStatus',
+ 'castText','castDrop','castFile','castCam','castImgTag','castClearImg','castCamBtn','castOcrBtn','castGo','castClear','castStatus','castImg'
 ].forEach(id => E[id] = document.getElementById(id));
 
 /* ---------------- Event / status helpers ---------------- */
@@ -609,7 +716,16 @@ E.copyDiag.onclick=()=>{
 /* ---------------- Status chips ---------------- */
 function refreshChips(){
   const c=[];
-  if (S.mode==='live'){
+  if (S.task==='cast'){
+    c.push(S.cast.busy ? {t:'Working…', k:'busy'} : {t: S.segments.length ? S.segments.length+' sentences' : 'No text yet', k: S.segments.length?'ok':''});
+    if (S.cast.img) c.push({t:'Image loaded', k:'info'});
+  } else if (S.mode==='live'){
+    if (S.task==='caci'){
+      const C=S.caci;
+      if (C.phase===1) c.push({t:'Phase 1 · notes · '+fmtT(C.samples/SR16)+' recorded', k:'busy'});
+      else if (C.running) c.push({t:'Phase 2 · final ASR + MT', k:'busy'});
+      else if (C.phase===2) c.push({t:'Phase 2 ready', k:'ok'});
+    }
     if (S.cap.active){
       const voiced = (performance.now()-S.cap.lastVoice) < 600;
       c.push({t:'Input detected', k: voiced?'ok':''});
@@ -837,7 +953,8 @@ function newSegment(opts){
     tNumDetect: null, tTermDetect: null,
     partials: [],
     numbers: [], terms: [], mtNumbers: [], mtTerms: [],
-    row: null, _chipsAdded: false, _dispState: null
+    row: null, _chipsAdded: false, _dispState: null,
+    phase: S.task==='caci' ? (S.caci.phase===2 ? 2 : 1) : undefined
   }, opts||{});
   S.segments.push(seg);
   return seg;
@@ -884,13 +1001,15 @@ function renderSeg(seg, opts){
     row.className='segRow'; row.id='seg-'+seg.id;
     row.innerHTML='<div class="cell src"><span class="stamp"></span><span class="segtext"></span></div>'+
                   '<div class="cell mt"><span class="stamp mtstamp"></span><span class="segtext"></span></div>';
+    if (seg.phase) row.classList.add('ph'+seg.phase);
+    if (seg.para) row.classList.add('para');
     E.segScroll.appendChild(row);
     seg.row=row;
   }
   const row=seg.row;
   row.classList.toggle('partial', seg.status!=='final');
   const srcCell=row.children[0], mtCell=row.children[1];
-  srcCell.querySelector('.stamp').textContent = seg.tStart!=null ? fmtT(seg.tStart)+(seg.tEnd!=null?'–'+fmtT(seg.tEnd):'') : '';
+  srcCell.querySelector('.stamp').textContent = seg.tStart!=null ? fmtT(seg.tStart)+(seg.tEnd!=null?'–'+fmtT(seg.tEnd):'') : (seg.num ? '#'+seg.num : '');
   mtCell.querySelector('.stamp').textContent = seg.mtText ? 'MT' : '';
 
   if (seg.status!=='final'){
@@ -1093,12 +1212,14 @@ function clearOutput(){
   refreshControls();
 }
 function inputSourceType(){
+  if (S.task==='cast') return S.cast.img ? 'image (OCR): '+(S.cast.img.name||'pasted image') : 'text';
   if (S.mode==='playback') return S.media.file ? (S.media.isVideo?'uploaded video file':'uploaded audio file') : 'none';
   return S.cap.label || E.liveSource.selectedOptions[0]?.textContent || 'microphone';
 }
 function exportMeta(){
   return {
     tool:'CAI Workspace', version:'1.0', exportedAt:new Date().toISOString(),
+    interpretingMode:S.task.toUpperCase(),
     operatingMode:S.mode,
     sourceLanguage:langBy(S.srcLang).name, targetLanguage:langBy(S.tgtLang).name,
     asrEngine: isSherpa() ? SHERPA_MODELS[S.asrEngine].name
@@ -1106,6 +1227,8 @@ function exportMeta(){
              : S.asrEngine==='webspeech' ? 'Web Speech API'
              : (ASR_PROVIDERS[S.asrEngine] ? ASR_PROVIDERS[S.asrEngine].name : S.asrEngine),
     mtEngine: MT_PROVIDERS[S.mtEngine] ? MT_PROVIDERS[S.mtEngine].name : S.mtEngine,
+    caciPhase2AsrEngine: S.task==='caci' ? caciAsrName() : undefined,
+    ocrEngine: S.task==='cast' ? OCR_PROVIDERS[S.ocrEngine].name : undefined,
     inputSourceType: inputSourceType(),
     terminologyFile: S.termFileName ? {name:S.termFileName, termCount:S.terms.length} : 'none',
     timelineReference: S.mode==='live'
@@ -1118,7 +1241,7 @@ function exportMeta(){
 function exportJSON(){
   const data={ meta:exportMeta(),
     segments:S.segments.filter(s=>s.status==='final'||s.srcText).map(s=>({
-      id:s.id, timeline:s.timeline, status:s.status,
+      id:s.id, timeline:s.timeline, status:s.status, phase:s.phase, sentenceNo:s.num,
       sourceStart:round3(s.tStart), sourceEnd:round3(s.tEnd),
       asrText:s.srcText, mtText:s.mtText,
       partials:s.partials,
@@ -1135,10 +1258,10 @@ function exportJSON(){
   logEvent('export-json');
 }
 function exportCSVfile(){
-  const head=['id','timeline','status','sourceStart','sourceEnd','asrText','mtText','firstPartialAt','stabilizedAsrAt','mtDisplayAt','asrLatency','mtLatency','numbers','terms'];
+  const head=['id','timeline','phase','status','sourceStart','sourceEnd','asrText','mtText','firstPartialAt','stabilizedAsrAt','mtDisplayAt','asrLatency','mtLatency','numbers','terms'];
   const q=v=> v==null?'':'"'+String(v).replace(/"/g,'""')+'"';
   const rows=S.segments.filter(s=>s.srcText).map(s=>[
-    s.id,s.timeline,s.status,round3(s.tStart),round3(s.tEnd),s.srcText,s.mtText,
+    s.id,s.timeline,s.phase||'',s.status,round3(s.tStart),round3(s.tEnd),s.srcText,s.mtText,
     round3(s.tFirstPartial),round3(s.tFinal),round3(s.tMT),
     (s.tFinal!=null&&s.tEnd!=null)?round3(s.tFinal-s.tEnd):'',
     (s.tMT!=null&&s.tEnd!=null)?round3(s.tMT-s.tEnd):'',
@@ -1174,13 +1297,14 @@ function setMode(mode){
   S.mode=mode;
   E.modeLiveBtn.classList.toggle('active', mode==='live');
   E.modePlaybackBtn.classList.toggle('active', mode==='playback');
-  E.modeBadge.className=mode; E.modeBadge.textContent= mode==='live'?'Live mode':'Playback mode';
+  updateBadge();
   E.modeExplain.textContent = mode==='live'
     ? 'Live mode processes a real-time audio stream (microphone, input device, tab/screen audio) with the system’s actual ASR/MT delay.'
     : 'Playback mode processes an uploaded audio/video file. ASR/MT display is synchronized to the media timeline, with an optional fixed subtitle delay to simulate live latency.';
   E.grpLive.style.display = mode==='live'?'':'none';
   E.grpMedia.style.display = mode==='playback'?'':'none';
   E.grpMedia.open = mode==='playback';
+  if (S.task!=='casi') return;
   if (mode==='playback' && S.asrEngine==='webspeech'){
     S.asrEngine='whisper'; E.asrEngine.value='whisper'; invalidateEngines();
     showBanner('ASR engine switched to Whisper','Playback mode transcribes uploaded files with the in-browser Whisper engine. Press “Initialize engines” to load it.','warn');
@@ -1202,7 +1326,8 @@ function refreshControls(){
   E.clearLive.disabled = !live || (!S.segments.length && !cap.active);
   // engine availability per mode
   E.asrEngine.querySelector('[value=webspeech]').disabled = !live;
-  E.whisperModelRow.style.display = S.asrEngine==='whisper' ? '' : 'none';
+  E.whisperModelRow.style.display = (S.asrEngine==='whisper' || (S.task==='caci' && S.caciAsr==='whisper')) ? '' : 'none';
+  refreshTaskControls();
   // processing controls
   const ready=S.ready.asr&&S.ready.mt;
   if (live){
@@ -1305,6 +1430,17 @@ function updateSourceArea(){
   E.capBadge.className=''; E.mediaCtl.classList.remove('on');
   A.classList.remove('video-mode','compact','fs-video','slim','wave');
   E.srcPlaceholder.classList.add('off');
+  E.castImg.style.display='none';
+  if (S.task==='cast'){
+    A.classList.remove('cast-big');
+    if (S.cast.imgUrl){ E.castImg.src=S.cast.imgUrl; E.castImg.style.display='block'; A.classList.add('video-mode'); }
+    else {
+      E.srcPlaceholder.classList.remove('off');
+      E.placeholderTxt.textContent='Paste the source text in the sidebar, or load a photo/scan of it. The image stays visible here while you read.';
+      A.classList.add('compact');
+    }
+    return;
+  }
   if (S.mode==='live'){
     if (!S.cap.active){
       E.srcPlaceholder.classList.remove('off');
@@ -1373,10 +1509,11 @@ async function startCapture(){
         if (cap.paused) return;
         let sum=0; for(let i=0;i<data.length;i+=8) sum+=data[i]*data[i];
         if (Math.sqrt(sum/(data.length/8))>0.008) cap.lastVoice=performance.now();
-        if (S.processing && isSherpa())
-          sherpaPush(down?down(data):data);
-        else if (S.processing && (S.asrEngine==='whisper' || isCloudASR()))
-          liveSeg.push(down?down(data):data, liveT());
+        if (!S.processing) return;
+        const d16=down?down(data):data;
+        if (S.task==='caci' && S.caci.phase===1) caciRecord(d16);
+        if (isSherpa()) sherpaPush(d16);
+        else if (S.asrEngine==='whisper' || isCloudASR()) liveSeg.push(d16, liveT());
       };
       // AudioWorklet runs on the audio thread and queues every sample, so a busy page never
       // drops audio (ScriptProcessor silently loses buffers when the page is busy redrawing).
@@ -1862,7 +1999,7 @@ const SOFT_CUT_AFTER_S=5, SOFT_CUT_PAUSE_MS=400;
 /* Translate the sentence while it is still being spoken (on-device translator only: it is
    fast and free). One request at a time; the newest text is translated when it returns. */
 function draftTranslate(seg){
-  if (S.mtEngine!=='chrome-mt' || seg.status==='final') return;
+  if (S.mtEngine!=='chrome-mt' || seg.status==='final' || !phase1MtOn(seg)) return;
   if (seg._draftBusy){ seg._draftDirty=true; return; }
   seg._draftBusy=true; seg._draftDirty=false;
   translateText(seg.srcText).then(mt=>{
@@ -2006,8 +2143,9 @@ function f32ToWav(f32){
   for (let i=0;i<n;i++){ const s=Math.max(-1,Math.min(1,f32[i])); v.setInt16(44+i*2, s<0?s*0x8000:s*0x7FFF, true); }
   return new Blob([buf],{type:'audio/wav'});
 }
-async function cloudTranscribe(audio){
-  const prov=ASR_PROVIDERS[S.asrEngine], cfg=cfgFor(S.asrEngine,prov);
+async function cloudTranscribe(audio, eng){
+  eng=eng||S.asrEngine;
+  const prov=ASR_PROVIDERS[eng], cfg=cfgFor(eng,prov);
   if (!cfg.key) throw new Error('no API key set for '+prov.name+' — paste it in the Engines section');
   if (!cfg.base) throw new Error('no base URL set for the custom ASR engine');
   const fd=new FormData();
@@ -2024,16 +2162,50 @@ async function cloudTranscribe(audio){
   return { text:((j&&j.text)||'').trim(), chunks };
 }
 /* unified ASR dispatch for the playback pipeline */
-function asrTranscribe(audio){ return isSherpa()? sherpaTranscribe(audio) : isCloudASR()? cloudTranscribe(audio) : whisperTranscribe(audio); }
+function asrTranscribe(audio, eng){
+  eng=eng||S.asrEngine;
+  if (eng==='sherpa-offline' || SHERPA_MODELS[eng]) return sherpaTranscribe(audio);
+  if (ASR_PROVIDERS[eng]) return cloudTranscribe(audio, eng);
+  return whisperTranscribe(audio);
+}
+/* Turn one ASR result into sentence rows, using the engine's own timestamps when it gives them. */
+function asrPieces(res, t0, t1){
+  const segDur=t1-t0;
+  let pieces=[];
+  if (res.chunks && res.chunks.length){
+    for (const c of res.chunks){
+      const txt=cleanASR(c.x); if (!txt) continue;
+      let cs=(c.t&&c.t[0]!=null)?c.t[0]:0;
+      let ce=(c.t&&c.t[1]!=null)?c.t[1]:segDur;
+      cs=clamp(cs,0,segDur); ce=clamp(ce,cs+0.2,segDur+0.5);
+      pieces.push({t0:t0+cs, t1:t0+ce, text:txt});
+    }
+    // merge very short fragments into the previous sentence
+    const merged=[];
+    for (const p of pieces){
+      const last=merged[merged.length-1];
+      if (last && (p.t1-p.t0)<0.6){ last.text+=' '+p.text; last.t1=p.t1; }
+      else merged.push(p);
+    }
+    pieces=merged;
+  }
+  if (!pieces.length){
+    const txt=cleanASR(res.text);
+    if (txt) pieces=[{t0, t1, text:txt}];
+  }
+  return pieces;
+}
 
 /* ---------- LLM-based MT (chat completions, glossary injected into prompt) ---------- */
-async function llmTranslate(text, srcCode, tgtCode, terms){
+async function llmTranslate(text, srcCode, tgtCode, terms, context){
   const prov=MT_PROVIDERS[S.mtEngine], cfg=cfgFor(S.mtEngine,prov);
   if (!cfg.key) throw new Error('no API key set for '+prov.name+' — paste it in the Engines section');
   if (!cfg.base) throw new Error('no base URL set for the custom MT engine');
-  let sys='You are a professional machine-translation engine assisting a simultaneous interpreter. Translate the user\'s text from '+langBy(srcCode).name+' into '+langBy(tgtCode).name+'. Output ONLY the translation, with no explanations, notes or quotation marks.';
+  const role={casi:'a simultaneous interpreter',caci:'a consecutive interpreter',cast:'an interpreter doing sight translation'}[S.task];
+  let sys='You are a professional machine-translation engine assisting '+role+'. Translate the user\'s text from '+langBy(srcCode).name+' into '+langBy(tgtCode).name+'. Output ONLY the translation, with no explanations, notes or quotation marks.';
   if (terms && terms.length)
     sys+=' Use these exact terminology translations (mandatory): '+terms.map(t=>t.src+' → '+t.tgt).join('; ')+'.';
+  if (context) sys+=' For context only, the text just before it was: “'+context.slice(-600)+'”. Do NOT translate or repeat this context; translate only the user\'s text.';
   let r;
   try{
     r=await fetch(cfg.base+'/chat/completions',{method:'POST',
@@ -2051,10 +2223,10 @@ async function llmTranslate(text, srcCode, tgtCode, terms){
 /* =====================================================================
    MACHINE TRANSLATION + glossary-preferred substitution
    ===================================================================== */
-async function mtTranslate(text, srcCode, tgtCode, terms){
+async function mtTranslate(text, srcCode, tgtCode, terms, context){
   const s=langBy(srcCode), t=langBy(tgtCode);
   if (S.mtEngine==='chrome-mt') return chromeTranslate(text, srcCode, tgtCode);
-  if (isLlmMT()) return llmTranslate(text, srcCode, tgtCode, terms);
+  if (isLlmMT()) return llmTranslate(text, srcCode, tgtCode, terms, context);
   if (S.mtEngine==='google'){
     const r=await fetch('https://translate.googleapis.com/translate_a/single?client=gtx&sl='+s.g+'&tl='+t.g+'&dt=t&q='+encodeURIComponent(text));
     if (!r.ok) throw new Error('translation service returned HTTP '+r.status);
@@ -2096,20 +2268,23 @@ async function applyGlossary(mt, terms, from, to){
    sentence is translated in the direction of the language actually spoken.
    A sentence in the target language is translated back into the source language
    Terminology pairs apply in both directions. */
+const autoDir=()=>isSherpa() || S.task==='cast';
 function sentenceLang(text){
-  if (!isSherpa()) return S.srcLang;
+  if (!autoDir()) return S.srcLang;
   const langs=[S.srcLang,S.tgtLang];
   if (!(langs.includes('zh') && langs.includes('en'))) return S.srcLang;
   const cjk=(text.match(/[\u3400-\u9fff]/g)||[]).length, words=(text.match(/[A-Za-z]+/g)||[]).length;
   return cjk>=words ? 'zh' : 'en';
 }
 function otherLang(l){ return l===S.srcLang ? S.tgtLang : S.srcLang; }
-async function translateText(text){
+async function translateText(text, context){
   const src=sentenceLang(text), tgt=otherLang(src);
   const terms=matchTerms(text).filter(t=>termLang(t.tgt,tgt)===tgt);
-  return applyGlossary(await mtTranslate(text,src,tgt,terms), terms, src, tgt);
+  return applyGlossary(await mtTranslate(text,src,tgt,terms,context), terms, src, tgt);
 }
+function phase1MtOn(seg){ return !(seg.phase===1 && !E.caciMt1.checked); }
 async function translateSeg(seg){
+  if (!phase1MtOn(seg)) return;
   try{
     const mt=await translateText(seg.srcText);
     seg.mtText=mt;
@@ -2131,7 +2306,7 @@ async function initEngines(){
   try{
     // --- MT (on-device translator must be created inside this click) ---
     if (S.mtEngine==='chrome-mt'){
-      try{ await chromeMtInit(S.srcLang,S.tgtLang); if (isSherpa()) await chromeMtInit(S.tgtLang,S.srcLang).catch(e=>diag('Reverse-direction translator unavailable: '+friendly(e),'err')); }
+      try{ await chromeMtInit(S.srcLang,S.tgtLang); if (autoDir()) await chromeMtInit(S.tgtLang,S.srcLang).catch(e=>diag('Reverse-direction translator unavailable: '+friendly(e),'err')); }
       catch(e){
         diag('Chrome built-in translator unavailable ('+friendly(e)+') — switching MT to Google Translate (free)','err');
         S.mtEngine='google'; E.mtEngine.value='google'; updateEngineKeyUI();
@@ -2139,7 +2314,9 @@ async function initEngines(){
       }
     }
     // --- ASR ---
-    if (isSherpa()){
+    if (S.task==='cast'){
+      S.ready.asr=true;                 // sight translation has no speech input
+    } else if (isSherpa()){
       setStatus(E.initStatus,'Loading the in-browser speech model (first time downloads ~'+SHERPA_MODELS[S.asrEngine].mb+' MB, then cached)…','busy');
       await sherpaInit(p=>setStatus(E.initStatus,'Downloading in-browser speech model: '+Math.round(p)+'%','busy'));
       S.ready.asr=true;
@@ -2176,7 +2353,8 @@ async function initEngines(){
     await mtTranslate(sample, S.srcLang, S.tgtLang);
     S.ready.mt=true;
     diag('MT engine ok ('+S.mtEngine+')');
-    const asrName= isSherpa() ? SHERPA_MODELS[S.asrEngine].name
+    const asrName= S.task==='cast' ? 'none (sight translation)'
+                 : isSherpa() ? SHERPA_MODELS[S.asrEngine].name
                  : S.asrEngine==='whisper' ? 'Whisper '+S.whisperModel+' (in-browser)'
                  : S.asrEngine==='webspeech' ? 'Web Speech API' : ASR_PROVIDERS[S.asrEngine].name;
     const mtName= MT_PROVIDERS[S.mtEngine].name;
@@ -2381,29 +2559,7 @@ async function processMedia(){
       if (mediaAbort) throw {aborted:true};
       // Split into sentence-level pieces using Whisper's own timestamps,
       // so each row is one sentence anchored to when it is actually spoken.
-      const base=chunks[i].t0, segDur=chunks[i].t1-chunks[i].t0;
-      let pieces=[];
-      if (res.chunks && res.chunks.length){
-        for (const c of res.chunks){
-          const txt=cleanASR(c.x); if (!txt) continue;
-          let cs=(c.t&&c.t[0]!=null)?c.t[0]:0;
-          let ce=(c.t&&c.t[1]!=null)?c.t[1]:segDur;
-          cs=clamp(cs,0,segDur); ce=clamp(ce,cs+0.2,segDur+0.5);
-          pieces.push({t0:base+cs, t1:base+ce, text:txt});
-        }
-        // merge very short fragments into the previous sentence
-        const merged=[];
-        for (const p of pieces){
-          const last=merged[merged.length-1];
-          if (last && (p.t1-p.t0)<0.6){ last.text+=' '+p.text; last.t1=p.t1; }
-          else merged.push(p);
-        }
-        pieces=merged;
-      }
-      if (!pieces.length){
-        const txt=cleanASR(res.text);
-        if (txt) pieces=[{t0:chunks[i].t0, t1:chunks[i].t1, text:txt}];
-      }
+      const pieces=asrPieces(res, chunks[i].t0, chunks[i].t1);
       diag('Seg '+(i+1)+'/'+chunks.length+' ['+fmtT(chunks[i].t0)+'–'+fmtT(chunks[i].t1)+'] → '+(pieces.length?pieces.length+' sentence(s)':'(empty — skipped)'));
       let done=0;
       for (const p of pieces){
@@ -2600,6 +2756,458 @@ E.captureGuideBtn.onclick=()=>openModal('Live capture guide',HELP_CAPTURE);
 document.addEventListener('keydown',e=>{ if(e.key==='Escape') E.modalBack.classList.remove('on'); });
 
 /* =====================================================================
+   INTERPRETING MODES — CASI (simultaneous), CACI (consecutive), CAST (sight translation)
+   All three share one engine catalog. Each mode shows only the engines that apply:
+   CASI: ASR + MT · CACI: phase-1 ASR (live notes) + phase-2 ASR (final) + MT · CAST: OCR + MT.
+   Each mode remembers its own engine choice and keeps its own output while another mode is shown.
+   ===================================================================== */
+const TASK_INFO={
+  casi:{badge:null, explain:'CASI — computer-assisted simultaneous interpreting. Lowest latency: text and translation appear while the speaker talks.'},
+  caci:{badge:'CACI · consecutive', explain:'CACI — computer-assisted consecutive interpreting. Phase 1: listen while a live transcript serves as notes. Phase 2: the whole passage is recognized and translated again for the best quality; time does not matter.'},
+  cast:{badge:'CAST · sight translation', explain:'CAST — computer-assisted sight translation. Paste text, or load a photo/scan (OCR turns it into text); the source is shown sentence by sentence with an MT reference. No speech recognition.'}
+};
+function updateBadge(){
+  const b=TASK_INFO[S.task].badge;
+  if (b){ E.modeBadge.className=S.task; E.modeBadge.textContent=b; }
+  else { E.modeBadge.className=S.mode; E.modeBadge.textContent= S.mode==='live'?'CASI · live':'CASI · playback'; }
+}
+function setTask(task){
+  if (task===S.task) return;
+  if (S.caci.running || S.cast.busy){ showBanner('Please wait','Processing is still running in the current mode. Stop it or wait for it to finish before switching modes.','warn'); return; }
+  stopEverything();
+  if (S.caci.phase===1) S.caci.phase=S.caci.chunks.length?2:0;
+  // keep this mode's output and engine choice
+  const rows=Array.from(E.segScroll.querySelectorAll('.segRow'));
+  rows.forEach(r=>r.remove());
+  S.stash[S.task]={segments:S.segments, rows, chips:E.supportChips.innerHTML, chipSeen:new Set(S.chipSeen)};
+  S.taskEngines[S.task]={asr:S.asrEngine, mt:S.mtEngine};
+  const prev=S.task;
+  S.task=task;
+  if (task!=='casi' && S.mode!=='live'){ S.mode='live'; E.modeLiveBtn.classList.add('active'); E.modePlaybackBtn.classList.remove('active'); }
+  // restore the new mode's engines (defaults are the free, key-free engines)
+  const te=S.taskEngines[task];
+  if (te){
+    if (te.asr && te.asr!==S.asrEngine){ S.asrEngine=te.asr; E.asrEngine.value=te.asr; S.ready.asr=false; }
+    if (te.mt && te.mt!==S.mtEngine){ S.mtEngine=te.mt; E.mtEngine.value=te.mt; S.termMTCache={}; S.ready.mt=false; }
+  }
+  if (task==='cast') S.ready.asr=S.ready.mt;                    // no ASR needed
+  else if (prev==='cast' && !(SH.rec || wq.ready || S.asrEngine==='webspeech' || isCloudASR())) S.ready.asr=false;
+  if (!(S.ready.asr&&S.ready.mt)) setStatus(E.initStatus,'Press “Initialize engines” for this mode.');
+  // restore this mode's output
+  const st=S.stash[task];
+  S.segments=st?st.segments:[]; S.chipSeen=st?st.chipSeen:new Set();
+  if (st && st.rows.length){ st.rows.forEach(r=>E.segScroll.appendChild(r)); E.segEmpty.style.display='none'; E.supportChips.innerHTML=st.chips; }
+  else { E.segEmpty.style.display=''; E.segEmpty.innerHTML=emptyText(); E.supportChips.innerHTML='<span class="empty">Detected numbers and terminology matches will appear here.</span>'; }
+  applyTaskLayout();
+  logEvent('interpreting-mode',{mode:task.toUpperCase()});
+}
+function emptyText(){
+  if (S.task==='cast') return 'No output yet.<br>Paste the source text (or load an image and run OCR) in the sidebar, then press “Translate sentence by sentence”.';
+  if (S.task==='caci') return 'No output yet.<br>Initialize the engines, choose a source, then press “Start phase 1”. When the speaker finishes, press “End source → phase 2”.';
+  return 'No output yet.<br>Initialize the engines, then start capture (live) or upload &amp; process a file (playback).';
+}
+function applyTaskLayout(){
+  const t=S.task, live=S.mode==='live';
+  E.taskCasiBtn.classList.toggle('active',t==='casi');
+  E.taskCaciBtn.classList.toggle('active',t==='caci');
+  E.taskCastBtn.classList.toggle('active',t==='cast');
+  E.taskExplain.textContent=TASK_INFO[t].explain;
+  E.liveModeWrap.style.display = t==='casi'?'':'none';
+  E.asrBlock.style.display = t==='cast'?'none':'';
+  E.caciAsrRow.style.display = t==='caci'?'':'none';
+  E.ocrRow.style.display = t==='cast'?'':'none';
+  E.asrLabel.textContent = t==='caci' ? 'Phase 1 ASR — live notes while listening' : 'ASR engine (speech recognition)';
+  E.mtLabel.textContent = t==='caci' ? 'MT engine (used in both phases)' : t==='cast' ? 'MT engine (translation reference)' : 'MT engine (machine translation)';
+  E.grpLive.style.display = (t==='caci' || (t==='casi' && live))?'':'none';
+  E.grpMedia.style.display = (t==='casi' && !live)?'':'none';
+  E.grpProc.style.display = t==='casi'?'':'none';
+  E.grpCaci.style.display = t==='caci'?'':'none';
+  E.grpCast.style.display = t==='cast'?'':'none';
+  $('#srcLangLabel').parentNode.firstChild.textContent = t==='cast' ? 'Text · ' : 'ASR · ';
+  E.segScroll.classList.toggle('caci-final', t==='caci' && S.caci.view==='final');
+  E.segScroll.classList.toggle('caci-notes', t==='caci' && S.caci.view==='notes');
+  updateBadge(); updateEngineKeyUI(); updateSourceArea(); refreshChips(); refreshControls();
+}
+E.taskCasiBtn.onclick=()=>setTask('casi');
+E.taskCaciBtn.onclick=()=>setTask('caci');
+E.taskCastBtn.onclick=()=>setTask('cast');
+
+function refreshTaskControls(){
+  const C=S.caci, ready=S.ready.asr&&S.ready.mt;
+  E.caciStart.disabled = S.processing || C.running || S.initializing;
+  E.caciStart.title = !ready?'Initialize engines first':'';
+  E.caciEnd.disabled = !(S.processing && C.phase===1);
+  E.caciRerun.disabled = C.running || C.phase===1 || !C.samples;
+  E.caciNew.disabled = C.running || (!C.samples && !S.segments.length);
+  E.caciView.disabled = !S.segments.some(s=>s.phase===2);
+  E.caciView.textContent = C.view==='notes' ? 'Show phase-2 final result' : 'Show phase-1 notes';
+  E.castOcrBtn.disabled = S.cast.busy || !S.cast.img;
+  E.castGo.disabled = S.cast.busy || S.initializing;
+  E.castCamBtn.disabled = S.cast.busy;
+}
+
+/* ---------- extra key rows (CACI phase-2 ASR, CAST OCR) ---------- */
+const OCR_PROVIDERS={
+  tesseract:{name:'Tesseract.js (in-browser OCR)'},
+  'glm-vision':{name:'智谱 GLM-4.6V-Flash (free model)', base:'https://open.bigmodel.cn/api/paas/v4', model:'glm-4.6v-flash'},
+  'qwen-ocr':{name:'通义 Qwen-VL-OCR', base:'https://dashscope.aliyuncs.com/compatible-mode/v1', model:'qwen-vl-ocr-latest'},
+  'openai-vision':{name:'OpenAI GPT vision', base:'https://api.openai.com/v1', model:'gpt-4o-mini'},
+  'custom-ocr':{name:'Custom OpenAI-compatible vision model', base:'', model:''}
+};
+function caciAsrName(){
+  const e=S.caciAsr;
+  return e==='sherpa-offline' ? 'Same in-browser model, re-run on whole utterances'
+       : e==='whisper' ? 'Whisper (in-browser, model: '+S.whisperModel+')'
+       : e==='same' ? 'Phase-1 transcript kept (no re-recognition)'
+       : ASR_PROVIDERS[e].name;
+}
+function bindKeyRow(row,nameEl,keyEl,modelEl,baseEl,getId,catalog){
+  const sync=()=>{
+    const id=getId(), prov=catalog[id];
+    const show=!!(prov && prov.base!==undefined);
+    row.style.display=show?'':'none';
+    if (show){ const c=cfgFor(id,prov); nameEl.textContent=prov.name; keyEl.value=c.key; modelEl.value=c.model; baseEl.value=c.base; }
+  };
+  [keyEl,modelEl,baseEl].forEach(el=>el.oninput=()=>{ KEYS[getId()]={key:keyEl.value.trim(), model:modelEl.value.trim(), base:baseEl.value.trim()}; saveKeys(); });
+  return sync;
+}
+const syncCaciKeys=bindKeyRow(E.caciKeyRow,E.caciKeyName,E.caciKey,E.caciModel,E.caciBase,()=>S.caciAsr,ASR_PROVIDERS);
+const syncOcrKeys=bindKeyRow(E.ocrKeyRow,E.ocrKeyName,E.ocrKey,E.ocrModel,E.ocrBase,()=>S.ocrEngine,OCR_PROVIDERS);
+const _updateEngineKeyUI=updateEngineKeyUI;
+updateEngineKeyUI=function(){ _updateEngineKeyUI(); syncCaciKeys(); syncOcrKeys(); };
+E.caciAsrEngine.onchange=e=>{ S.caciAsr=e.target.value; updateEngineKeyUI(); refreshControls(); };
+E.ocrEngine.onchange=e=>{ S.ocrEngine=e.target.value; updateEngineKeyUI(); };
+
+/* =====================================================================
+   CACI — consecutive interpreting: phase 1 notes, phase 2 best-quality result
+   ===================================================================== */
+function caciRecord(chunk){
+  const C=S.caci;
+  if (C.samples > SR16*60*45) return;        // safety cap: 45 min per passage
+  C.chunks.push(chunk.slice ? chunk.slice() : new Float32Array(chunk));
+  C.samples+=chunk.length;
+}
+function caciPCM(){
+  const C=S.caci, out=new Float32Array(C.samples);
+  let o=0; for (const c of C.chunks){ out.set(c,o); o+=c.length; }
+  return out;
+}
+function caciSetView(v){
+  S.caci.view=v;
+  E.segScroll.classList.toggle('caci-final', v==='final');
+  E.segScroll.classList.toggle('caci-notes', v==='notes');
+  refreshControls();
+}
+async function caciStart(){
+  const C=S.caci;
+  if (S.processing || C.running) return;
+  if (!S.cap.active){ await startCapture(); if (!S.cap.active) return; }
+  if (!(S.ready.asr&&S.ready.mt)){ setStatus(E.caciStatus,'Capture is on. Press “Initialize engines”, then “Start phase 1” again.','err'); refreshControls(); return; }
+  // a new passage starts with an empty output
+  if (C.samples || S.segments.length) caciReset(true);
+  C.phase=1; C.chunks=[]; C.samples=0; C.view='final';
+  caciSetView('final');
+  startLiveProcessing();
+  if (!S.processing){ C.phase=0; return; }
+  C.startT=liveT();
+  setStatus(E.caciStatus,'Phase 1: listening and taking notes… press “End source → phase 2” when the speaker stops.','busy');
+  logEvent('caci-phase1-start');
+  refreshChips(); refreshControls();
+}
+async function caciEnd(){
+  const C=S.caci;
+  if (C.phase!==1) return;
+  stopLiveProcessing(true);
+  C.phase=2;
+  logEvent('caci-phase1-end',{recordedSeconds:round3(C.samples/SR16)});
+  await caciPhase2();
+}
+async function caciEnsureAsr(eng){
+  if (eng==='same') return;
+  if (eng==='sherpa-offline'){
+    if (!SH.rec) throw new Error('“Same in-browser model” needs one of the in-browser streaming engines as the phase-1 ASR. Pick another phase-2 engine, or switch phase 1 and initialize.');
+    return;
+  }
+  if (eng==='whisper'){
+    if (!wq.ready){
+      setStatus(E.caciStatus,'Loading Whisper '+S.whisperModel+' for phase 2 (first time downloads the model)…','busy');
+      await whisperInit(p=>{ if (p.progress!=null) setStatus(E.caciStatus,'Downloading Whisper '+S.whisperModel+': '+Math.round(p.progress)+'%','busy'); });
+    }
+    return;
+  }
+  const prov=ASR_PROVIDERS[eng], cfg=cfgFor(eng,prov);
+  if (!cfg.key) throw new Error('Enter your '+prov.name+' API key under the phase-2 ASR engine first.');
+  if (!cfg.base) throw new Error('Enter the base URL for the custom phase-2 ASR engine.');
+}
+// Join neighbouring speech chunks into longer pieces (more context for cloud ASR).
+function mergeChunks(chunks, maxS){
+  const out=[];
+  for (const c of chunks){
+    const last=out[out.length-1];
+    if (last && (c.t1-last.t0)<=maxS && (c.t0-last.t1)<2){ last.t1=c.t1; last.e=c.e; }
+    else out.push({...c});
+  }
+  return out;
+}
+async function caciPhase2(){
+  const C=S.caci;
+  if (C.running) return;
+  if (C.samples < SR16*0.5){ setStatus(E.caciStatus,'No source audio was recorded in phase 1.','err'); return; }
+  if (!S.ready.mt){ setStatus(E.caciStatus,'Initialize the engines first.','err'); return; }
+  const eng=S.caciAsr;
+  C.running=true; C.abort=false;
+  for (const s of S.segments.filter(x=>x.phase===2)) if (s.row) s.row.remove();
+  S.segments=S.segments.filter(x=>x.phase!==2);
+  caciSetView('final');
+  refreshChips(); refreshControls();
+  const t0=performance.now();
+  logEvent('caci-phase2-start',{asr:caciAsrName(), mt:MT_PROVIDERS[S.mtEngine].name});
+  try{
+    await caciEnsureAsr(eng);
+    let pieces=[];
+    if (eng==='same'){
+      pieces=S.segments.filter(x=>x.phase===1 && x.status==='final' && x.srcText).map(x=>({t0:x.tStart, t1:x.tEnd, text:x.srcText}));
+    } else {
+      const pcm=caciPCM();
+      let chunks=segmentPCM(pcm);
+      if (ASR_PROVIDERS[eng]) chunks=mergeChunks(chunks,60);
+      if (!chunks.length) throw new Error('No speech was found in the recorded audio.');
+      // recorded audio starts when phase 1 started; place rows on the same clock as the notes
+      const base=C.startT||0;
+      for (let i=0;i<chunks.length;i++){
+        if (C.abort) throw {aborted:true};
+        setStatus(E.caciStatus,'Phase 2: recognizing part '+(i+1)+' / '+chunks.length+'…','busy');
+        let res={text:'',chunks:null};
+        try{ res=await asrTranscribe(pcm.slice(chunks[i].s,chunks[i].e), eng); }
+        catch(e){ diag('Phase-2 ASR failed on part '+(i+1)+': '+friendly(e),'err'); if (ASR_PROVIDERS[eng] && i===0) throw e; }
+        pieces.push(...asrPieces(res, base+chunks[i].t0, base+chunks[i].t1));
+      }
+    }
+    if (!pieces.length) throw new Error('Phase 2 produced no text.');
+    E.segEmpty.style.display='none';
+    let context='';
+    for (let i=0;i<pieces.length;i++){
+      if (C.abort) throw {aborted:true};
+      setStatus(E.caciStatus,'Phase 2: translating sentence '+(i+1)+' / '+pieces.length+'…','busy');
+      const p=pieces[i];
+      const seg=newSegment({phase:2, status:'final', srcText:p.text, tStart:p.t0, tEnd:p.t1, tFinal:liveT()});
+      try{ seg.mtText=await translateText(p.text, context); seg.tMT=liveT(); }
+      catch(e){ seg.mtText=''; diag('Phase-2 MT failed: '+friendly(e),'err'); }
+      context=(context+' '+p.text).slice(-600);
+      renderSeg(seg);
+    }
+    const secs=(performance.now()-t0)/1000;
+    setStatus(E.caciStatus,'Phase 2 done ✓ '+pieces.length+' sentences in '+secs.toFixed(1)+' s. Use the button above to compare with your phase-1 notes.','ok');
+    logEvent('caci-phase2-done',{sentences:pieces.length, seconds:round3(secs)});
+    if (S.display.autoscroll) E.segScroll.scrollTop=0;
+  }catch(err){
+    if (err && err.aborted) setStatus(E.caciStatus,'Phase 2 stopped.');
+    else { setStatus(E.caciStatus,'Phase 2 failed: '+friendly(err),'err'); showBanner('Phase 2 problem', friendly(err),'warn'); caciSetView('notes'); }
+  }
+  C.running=false;
+  refreshChips(); refreshControls();
+}
+function caciReset(silent){
+  const C=S.caci;
+  if (S.processing && C.phase===1) stopLiveProcessing(true);
+  C.abort=true; C.phase=0; C.chunks=[]; C.samples=0; C.view='final';
+  clearOutput(); E.segEmpty.innerHTML=emptyText();
+  caciSetView('final');
+  if (!silent){ setStatus(E.caciStatus,'Ready for a new passage. Capture is still on; press “Start phase 1”.'); logEvent('caci-new-passage'); }
+}
+E.caciStart.onclick=caciStart;
+E.caciEnd.onclick=caciEnd;
+E.caciRerun.onclick=()=>{ logEvent('caci-phase2-rerun'); caciPhase2(); };
+E.caciNew.onclick=()=>caciReset(false);
+E.caciView.onclick=()=>caciSetView(S.caci.view==='notes'?'final':'notes');
+E.caciMt1.onchange=()=>logEvent('caci-phase1-mt',{on:E.caciMt1.checked});
+
+/* =====================================================================
+   CAST — sight translation: text or image (OCR) → sentence-aligned MT reference
+   ===================================================================== */
+const TESS_URLS=['https://cdn.jsdelivr.net/npm/tesseract.js@7.0.0/dist/tesseract.min.js',
+                 'https://unpkg.com/tesseract.js@7.0.0/dist/tesseract.min.js'];
+let tessLib=null, tessWorker=null, tessLangs=null;
+async function loadTesseract(){
+  if (tessLib) return tessLib;
+  let last='';
+  for (const u of TESS_URLS){
+    try{
+      await new Promise((res,rej)=>{ const el=document.createElement('script'); el.src=u; el.onload=res; el.onerror=()=>rej(new Error('could not load '+u)); document.head.appendChild(el); });
+      if (window.Tesseract){ tessLib=window.Tesseract; return tessLib; }
+    }catch(e){ last=friendly(e); }
+  }
+  throw new Error('Could not load the OCR library ('+last+')');
+}
+// Tesseract puts spaces between Chinese characters and breaks every printed line; undo both.
+function tidyOCR(text){
+  const cjk='\u3400-\u9fff\u3000-\u303f\uff00-\uffef';
+  let t=String(text||'').replace(/\r/g,'');
+  t=t.replace(new RegExp('(['+cjk+'])[ \\t]+(?=['+cjk+'])','g'),'$1');
+  const paras=t.split(/\n\s*\n/).map(p=>{
+    const lines=p.split('\n').map(l=>l.trim()).filter(Boolean);
+    let out='';
+    for (const l of lines){
+      if (!out){ out=l; continue; }
+      if (/-$/.test(out) && /^[a-z]/.test(l)) out=out.slice(0,-1)+l;
+      else if (new RegExp('['+cjk+']$').test(out) || new RegExp('^['+cjk+']').test(l)) out+=l;
+      else out+=' '+l;
+    }
+    return out;
+  }).filter(Boolean);
+  return paras.join('\n\n');
+}
+function imageToDataURL(file, maxSide){
+  return new Promise((res,rej)=>{
+    const img=new Image();
+    img.onload=()=>{
+      const k=Math.min(1, maxSide/Math.max(img.naturalWidth,img.naturalHeight));
+      const c=document.createElement('canvas'); c.width=Math.round(img.naturalWidth*k); c.height=Math.round(img.naturalHeight*k);
+      c.getContext('2d').drawImage(img,0,0,c.width,c.height);
+      res(c.toDataURL('image/jpeg',0.9));
+    };
+    img.onerror=()=>rej(new Error('the browser could not open this image'));
+    img.src=S.cast.imgUrl;
+  });
+}
+async function ocrTesseract(file){
+  const T=await loadTesseract();
+  const langs= (S.srcLang==='zh'||S.tgtLang==='zh') ? 'chi_sim+eng' : 'eng';
+  if (!tessWorker || tessLangs!==langs){
+    if (tessWorker){ try{ await tessWorker.terminate(); }catch(e){} }
+    setStatus(E.castStatus,'Loading OCR ('+langs.replace('+',' + ')+'; first time downloads the language data)…','busy');
+    tessWorker=await T.createWorker(langs, 1, { logger:m=>{
+      if (m && m.status==='recognizing text') setStatus(E.castStatus,'Reading text from the image: '+Math.round((m.progress||0)*100)+'%','busy');
+      else if (m && /loading/.test(m.status||'')) setStatus(E.castStatus,'OCR: '+m.status+(m.progress?' '+Math.round(m.progress*100)+'%':''),'busy');
+    }});
+    tessLangs=langs;
+  }
+  const r=await tessWorker.recognize(file);
+  return tidyOCR(r && r.data ? r.data.text : '');
+}
+async function ocrVision(file){
+  const prov=OCR_PROVIDERS[S.ocrEngine], cfg=cfgFor(S.ocrEngine,prov);
+  if (!cfg.key) throw new Error('no API key set for '+prov.name+' — paste it under the OCR engine');
+  if (!cfg.base) throw new Error('no base URL set for the custom OCR engine');
+  setStatus(E.castStatus,'Sending the image to '+prov.name+'…','busy');
+  const url=await imageToDataURL(file, 2000);
+  let r;
+  try{
+    r=await fetch(cfg.base+'/chat/completions',{method:'POST',
+      headers:{'Content-Type':'application/json','Authorization':'Bearer '+cfg.key},
+      body:JSON.stringify({model:cfg.model, temperature:0, messages:[{role:'user',content:[
+        {type:'image_url', image_url:{url}},
+        {type:'text', text:'Transcribe all of the text in this image exactly as written, in reading order. Keep paragraph breaks as blank lines and join lines that belong to the same paragraph. Output only the text, with no comments.'}]}]})});
+  }catch(e){ throw new Error(prov.name+' could not be reached from the browser (network problem, or the provider blocks browser/CORS requests)'); }
+  if (r.status===401||r.status===403) throw new Error(prov.name+' rejected the API key (HTTP '+r.status+')');
+  if (!r.ok) throw new Error(prov.name+' returned HTTP '+r.status);
+  const j=await r.json();
+  const out=j&&j.choices&&j.choices[0]&&j.choices[0].message&&j.choices[0].message.content;
+  if (!out) throw new Error(prov.name+' returned no text');
+  return String(Array.isArray(out)?out.map(x=>x.text||'').join(''):out).replace(/^```[a-z]*\n?|```$/g,'').trim();
+}
+async function castOCR(){
+  const C=S.cast;
+  if (!C.img || C.busy) return;
+  C.busy=true; refreshChips(); refreshControls();
+  const t0=performance.now();
+  try{
+    const text = S.ocrEngine==='tesseract' ? await ocrTesseract(C.img) : await ocrVision(C.img);
+    if (!text) throw new Error('no text was found in the image');
+    E.castText.value=text;
+    const secs=(performance.now()-t0)/1000;
+    setStatus(E.castStatus,'OCR done ✓ '+text.length+' characters in '+secs.toFixed(1)+' s. Check the text, then press “Translate”.','ok');
+    logEvent('cast-ocr',{engine:OCR_PROVIDERS[S.ocrEngine].name, chars:text.length, seconds:round3(secs)});
+  }catch(e){
+    setStatus(E.castStatus,'OCR failed: '+friendly(e),'err');
+    showBanner('OCR problem', friendly(e)+'. For photos, try better light and a straight angle, or switch the OCR engine.','warn');
+  }
+  C.busy=false; refreshChips(); refreshControls();
+}
+// Split into paragraphs, then sentences (Chinese and English punctuation).
+function splitSentences(text){
+  const out=[];
+  const paras=String(text).replace(/\r/g,'').split(/\n\s*\n|\n(?=\s*[-•·\d]+[.)、]?\s)/).map(p=>p.replace(/\s*\n\s*/g,' ').trim()).filter(Boolean);
+  for (const p of paras){
+    const parts=p.match(/[^。！？!?；…]+(?:[。！？!?；]+|…+)?[”’"」』）)]*/g)||[p];
+    let first=true;
+    for (let part of parts){
+      for (const s of part.split(/(?<=[.!?][”’"')\]]?)\s+(?=[A-Z0-9“‘"(\[])/)){
+        const t=s.trim(); if (!t) continue;
+        out.push({text:t, para:first}); first=false;
+      }
+    }
+  }
+  return out;
+}
+async function castTranslate(){
+  const C=S.cast;
+  if (C.busy) return;
+  const text=E.castText.value.trim();
+  if (!text){ setStatus(E.castStatus,'Paste some text first, or load an image and run OCR.','err'); return; }
+  if (!S.ready.mt){ await initEngines(); if (!S.ready.mt) return; }
+  C.busy=true; refreshChips(); refreshControls();
+  clearOutput(); E.segEmpty.style.display='none';
+  const sents=splitSentences(text);
+  const segs=sents.map((x,i)=>{ const seg=newSegment({timeline:'cast', status:'final', srcText:x.text, para:x.para && i>0, num:i+1}); renderSeg(seg); return seg; });
+  E.segScroll.scrollTop=0;
+  const t0=performance.now();
+  logEvent('cast-translate-start',{sentences:segs.length, chars:text.length, mt:MT_PROVIDERS[S.mtEngine].name});
+  let context='', failed=0;
+  for (let i=0;i<segs.length;i++){
+    setStatus(E.castStatus,'Translating sentence '+(i+1)+' / '+segs.length+'…','busy');
+    const seg=segs[i];
+    try{ seg.mtText=await translateText(seg.srcText, context); }
+    catch(e){ failed++; seg.mtText=''; diag('CAST MT failed: '+friendly(e),'err'); }
+    context=(context+' '+seg.srcText).slice(-600);
+    seg.tMT=round3((performance.now()-t0)/1000);
+    const keep=E.segScroll.scrollTop;
+    renderSeg(seg);
+    E.segScroll.scrollTop=keep;               // keep the reader's place; don't jump to the newest row
+  }
+  const secs=(performance.now()-t0)/1000;
+  setStatus(E.castStatus, failed ? 'Done with '+failed+' failed sentence(s) — check the MT engine.' : 'Done ✓ '+segs.length+' sentences in '+secs.toFixed(1)+' s.', failed?'err':'ok');
+  logEvent('cast-translate-done',{sentences:segs.length, failed, seconds:round3(secs)});
+  C.busy=false; refreshChips(); refreshControls();
+}
+function castSetImage(file){
+  if (!file || !/^image\//.test(file.type||'')){ setStatus(E.castStatus,'That file is not an image. Use JPG, PNG, WebP or a screenshot.','err'); return; }
+  const C=S.cast;
+  if (C.imgUrl) URL.revokeObjectURL(C.imgUrl);
+  C.img=file; C.imgUrl=URL.createObjectURL(file);
+  E.castImgTag.style.display='flex'; E.castImgTag.querySelector('.nm').textContent=file.name||'pasted image';
+  setStatus(E.castStatus,'Image loaded. Press “Run OCR → text”.','ok');
+  logEvent('cast-image',{name:file.name||'pasted image', size:file.size});
+  updateSourceArea(); refreshChips(); refreshControls();
+}
+function castClearImage(){
+  const C=S.cast;
+  if (C.imgUrl) URL.revokeObjectURL(C.imgUrl);
+  C.img=null; C.imgUrl=null; E.castImg.removeAttribute('src');
+  E.castImgTag.style.display='none';
+  updateSourceArea(); refreshChips(); refreshControls();
+}
+E.castDrop.onclick=()=>E.castFile.click();
+E.castCamBtn.onclick=()=>E.castCam.click();
+E.castFile.onchange=e=>{ if (e.target.files[0]) castSetImage(e.target.files[0]); e.target.value=''; };
+E.castCam.onchange=e=>{ if (e.target.files[0]) castSetImage(e.target.files[0]); e.target.value=''; };
+E.castDrop.ondragover=e=>{ e.preventDefault(); E.castDrop.classList.add('drag'); };
+E.castDrop.ondragleave=()=>E.castDrop.classList.remove('drag');
+E.castDrop.ondrop=e=>{ e.preventDefault(); E.castDrop.classList.remove('drag'); if (e.dataTransfer.files[0]) castSetImage(e.dataTransfer.files[0]); };
+document.addEventListener('paste',e=>{
+  if (S.task!=='cast') return;
+  const item=Array.from((e.clipboardData&&e.clipboardData.items)||[]).find(i=>/^image\//.test(i.type));
+  if (!item) return;                          // plain text pastes go into the text box as usual
+  e.preventDefault();
+  const f=item.getAsFile(); if (f) castSetImage(new File([f],'pasted-image.png',{type:f.type}));
+});
+E.castClearImg.onclick=castClearImage;
+E.castOcrBtn.onclick=castOCR;
+E.castGo.onclick=castTranslate;
+E.castClear.onclick=()=>{ castClearImage(); E.castText.value=''; clearOutput(); E.segEmpty.innerHTML=emptyText(); setStatus(E.castStatus,'Cleared. Paste text or load an image.'); logEvent('cast-clear'); };
+E.castImg.onclick=()=>E.sourceArea.classList.toggle('cast-big');
+
+/* =====================================================================
    MAIN LOOP + BOOT
    ===================================================================== */
 let warnedUnprocessed=false;
@@ -2641,7 +3249,7 @@ function mainLoop(){
   listDevices(false);
   updateEngineKeyUI();
   E.grpMedia.style.display='none';
-  updateSourceArea();
+  applyTaskLayout();
   refreshChips(); refreshControls();
   setStatus(E.sessionStatus,'Session started '+S.sessionStart.toLocaleTimeString());
   if (!navigator.mediaDevices) showBanner('Limited environment','This browser cannot capture audio (no secure context?). Playback mode still works. For live capture, open the file in Chrome or Edge.','warn');
