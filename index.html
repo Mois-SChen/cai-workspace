@@ -421,7 +421,7 @@ summary .ico{width:16px; text-align:center; color:var(--accent); font-size:12px}
   <details class="group" open id="grpCaci" style="display:none">
     <summary><span class="ico">③</span>Consecutive (CACI) — two phases<span class="chev">▶</span></summary>
     <div class="body">
-      <div class="hint">Phase 1: choose a source above, then press “Start phase 1”. The live transcript is your notes; the source audio is kept only in this tab’s memory. Phase 2: press “End source → phase 2”. The whole passage is recognized and translated again with the phase-2 engines for the best result.</div>
+      <div class="hint">Phase 1: choose Live (capture) or Playback (a video/audio file played here) above, then press “Start phase 1”. The live transcript is your notes; the source audio is kept only in this tab’s memory. Phase 2: press “End source → phase 2”. The whole passage is recognized and translated again with the phase-2 engines for the best result.</div>
       <div class="row" style="justify-content:space-between; margin-top:8px"><span style="font-size:12px; color:var(--dim)">Show MT during phase 1</span>
         <label class="switch"><input type="checkbox" id="caciMt1" checked><span class="tr"></span></label></div>
       <div class="btnGrid">
@@ -616,7 +616,7 @@ const S = {
   task: 'caci',                       // 'casi' (simultaneous) | 'caci' (consecutive) | 'cast' (sight translation)
   mode: 'live',                       // 'live' | 'playback'  (CASI only; CACI and CAST run as 'live')
   caciAsr: 'sherpa-offline', ocrEngine: 'tesseract',
-  caci: { phase:0, chunks:[], samples:0, running:false, view:'final', abort:false },
+  caci: { phase:0, chunks:[], samples:0, running:false, view:'final', abort:false, src:'live' },   // src: 'live' capture | 'media' uploaded file played in the page
   cast: { img:null, imgUrl:null, busy:false },
   taskEngines: {},                    // remembered engine choice per mode
   stash: {},                          // output kept per mode while another mode is shown
@@ -1293,7 +1293,20 @@ E.newSession.onclick=()=>{
 /* =====================================================================
    MODE SWITCHING + CONTROL STATES
    ===================================================================== */
+function caciMedia(){ return S.task==='caci' && S.caci.src==='media'; }
+function setCaciSource(src){
+  const C=S.caci;
+  if (src===C.src) return;
+  if (C.running || S.processing){ showBanner('Please wait','Phase 1 or phase 2 is still running. End it or wait for it to finish before switching between Live and Playback.','warn'); return; }
+  stopCapture();
+  try{ E.player.pause(); }catch(e){}
+  if (C.phase===1) C.phase=C.chunks.length?2:0;
+  C.src=src;
+  logEvent('caci-source',{source:src==='media'?'playback':'live'});
+  applyTaskLayout();
+}
 function setMode(mode){
+  if (S.task==='caci'){ setCaciSource(mode==='playback'?'media':'live'); return; }
   if (mode===S.mode) return;
   stopEverything();
   S.mode=mode;
@@ -1327,7 +1340,7 @@ function refreshControls(){
   E.stopCap.disabled = !live || !cap.active;
   E.clearLive.disabled = !live || (!S.segments.length && !cap.active);
   // engine availability per mode
-  E.asrEngine.querySelector('[value=webspeech]').disabled = !live;
+  E.asrEngine.querySelector('[value=webspeech]').disabled = !live || caciMedia();
   E.whisperModelRow.style.display = (S.asrEngine==='whisper' || (S.task==='caci' && S.caciAsr==='whisper')) ? '' : 'none';
   refreshTaskControls();
   // processing controls
@@ -1443,7 +1456,7 @@ function updateSourceArea(){
     }
     return;
   }
-  if (S.mode==='live'){
+  if (S.mode==='live' && !caciMedia()){
     if (!S.cap.active){
       E.srcPlaceholder.classList.remove('off');
       E.placeholderTxt.textContent='Select a live input source and press “Start capture”. For system audio from another app, use tab/screen capture with audio — see the capture guide.';
@@ -1480,7 +1493,19 @@ async function startCapture(){
   hideBanner();
   try{
     let stream,kind,label;
-    if (sel==='display' || sel==='sysaudio'){
+    if (caciMedia()){
+      // CACI playback: tap the audio of the file playing in the page (it stays audible).
+      if (!S.media.loaded) throw new Error('Upload a video or audio file first (Media file section).');
+      const P=E.player;
+      if (P.ended || (P.duration && P.currentTime>=P.duration-0.05)) P.currentTime=0;
+      await P.play();
+      const cs=P.captureStream || P.mozCaptureStream;
+      if (!cs) throw new Error('This browser cannot capture audio from a playing file. Use Chrome or Edge.');
+      stream=cs.call(P);
+      for (let i=0;i<20 && !stream.getAudioTracks().length;i++) await new Promise(r=>setTimeout(r,50));
+      if (!stream.getAudioTracks().length) throw new Error('The file has no audio track that the browser can capture.');
+      kind='media'; label='Media file: '+S.media.file.name;
+    } else if (sel==='display' || sel==='sysaudio'){
       const opts = sel==='sysaudio'
         ? { video:{displaySurface:'monitor'},          // hint the picker towards "Entire screen"
             audio:{echoCancellation:false, noiseSuppression:false, autoGainControl:false},
@@ -1512,6 +1537,7 @@ async function startCapture(){
         let sum=0; for(let i=0;i<data.length;i+=8) sum+=data[i]*data[i];
         if (Math.sqrt(sum/(data.length/8))>0.008) cap.lastVoice=performance.now();
         if (!S.processing) return;
+        if (kind==='media' && (E.player.paused || E.player.seeking)) return;   // paused file: record nothing
         const d16=down?down(data):data;
         if (S.task==='caci' && S.caci.phase===1) caciRecord(d16);
         if (isSherpa()) sherpaPush(d16);
@@ -1544,7 +1570,7 @@ async function startCapture(){
         showBanner('No system audio captured','In the share dialog choose “Entire screen” and tick “Also share system audio”, then start capture again. On macOS, Chrome cannot capture system audio at all — use “Browser tab” capture for sound playing in a tab, or install the free BlackHole virtual audio device and select it as a microphone input (see capture guide).','warn');
     }
     const at=stream.getAudioTracks()[0];
-    if (at) at.onended=()=>{ if(S.cap.active){ stopCapture(); showBanner('Input disconnected','The audio input stream ended (device unplugged or permission revoked). Reconnect the device or choose another input source, then start capture again.','warn'); } };
+    if (at) at.onended=()=>{ if(S.cap.active && S.cap.kind==='media'){ stopCapture(); return; } if(S.cap.active){ stopCapture(); showBanner('Input disconnected','The audio input stream ended (device unplugged or permission revoked). Reconnect the device or choose another input source, then start capture again.','warn'); } };
 
     setStatus(E.capStatus,'Capturing: '+label+(cap.hasAudio?'':' (no audio!)'), cap.hasAudio?'ok':'err');
     diag('Capture started: '+label+' — audio track: '+(cap.hasAudio?'yes':'NO'));
@@ -2491,21 +2517,25 @@ E.player.addEventListener('loadedmetadata',()=>{
   if (!S.media.file) return;
   S.media.loaded=true; S.media.duration=E.player.duration||0;
   diag('Media loaded: '+fmtT(S.media.duration));
-  setStatus(E.mediaStatus,'Media loaded ✓ '+fmtT(S.media.duration)+' — initialize engines, then press “Start ASR + MT processing”.','ok');
+  setStatus(E.mediaStatus,'Media loaded ✓ '+fmtT(S.media.duration)+(caciMedia()
+    ? ' — initialize engines, then press “Start phase 1”: the file plays and the notes appear in sync.'
+    : ' — initialize engines, then press “Start ASR + MT processing”.'),'ok');
   updateSourceArea(); refreshChips(); refreshControls();
 });
 E.player.addEventListener('error',()=>{
-  if (!S.media.file || S.mode!=='playback') return;
+  if (!S.media.file || (S.mode!=='playback' && !caciMedia())) return;
   diag('Media element error — browser cannot play this format','err');
   setStatus(E.mediaStatus,'This file cannot be played by the browser.','err');
   showBanner('Unsupported media format','The browser could not open this file (common with AVI and MKV containers). Please convert it to MP4 (video) or MP3/WAV/M4A (audio) — free tools like HandBrake or VLC can do this — then upload again.');
 });
 ['play','pause','ended'].forEach(ev=>E.player.addEventListener(ev,()=>{ refreshChips(); updatePlayBtn(); logEvent('media-'+ev,{at:round3(E.player.currentTime)}); }));
+E.player.addEventListener('ended',()=>{ if (caciMedia() && S.caci.phase===1 && S.processing) caciEnd(); });
 E.player.addEventListener('seeking',()=>{ S.media.seeking=true; refreshChips(); });
 E.player.addEventListener('seeked',()=>{ S.media.seeking=false; refreshChips(); logEvent('media-seek',{to:round3(E.player.currentTime)}); });
 
 function clearMediaInternal(){
   abortMediaProcessing();
+  if (S.cap.kind==='media'){ stopCapture(); if (S.caci.phase===1) S.caci.phase=S.caci.chunks.length?2:0; }
   try{ E.player.pause(); }catch(e){}
   if (S.media.url) URL.revokeObjectURL(S.media.url);
   E.player.removeAttribute('src'); try{ E.player.load(); }catch(e){}
@@ -2810,7 +2840,7 @@ const TASK_INFO={
 };
 function updateBadge(){
   const b=TASK_INFO[S.task].badge;
-  if (b){ E.modeBadge.className=S.task; E.modeBadge.textContent=b; }
+  if (b){ E.modeBadge.className=S.task; E.modeBadge.textContent= S.task==='caci' ? b+(S.caci.src==='media'?' · Playback':' · Live') : b; }
   else { E.modeBadge.className=S.mode; E.modeBadge.textContent= S.mode==='live'?'SI 同传 · Live':'SI 同传 · Playback'; }
 }
 function setTask(task){
@@ -2845,7 +2875,9 @@ function setTask(task){
 }
 function emptyText(){
   if (S.task==='cast') return 'No output yet.<br>Paste the source text (or load an image and run OCR) in the sidebar, then press “Translate sentence by sentence”.';
-  if (S.task==='caci') return 'No output yet.<br>Initialize the engines, choose a source, then press “Start phase 1”. When the speaker finishes, press “End source → phase 2”.';
+  if (S.task==='caci') return caciMedia()
+    ? 'No output yet.<br>Upload a video/audio file, initialize the engines, then press “Start phase 1”. The file plays and the notes appear in sync; phase 2 runs when it ends.'
+    : 'No output yet.<br>Initialize the engines, choose a source, then press “Start phase 1”. When the speaker finishes, press “End source → phase 2”.';
   return 'No output yet.<br>Initialize the engines, then start capture (live) or upload &amp; process a file (playback).';
 }
 function applyTaskLayout(){
@@ -2854,14 +2886,23 @@ function applyTaskLayout(){
   E.taskCaciBtn.classList.toggle('active',t==='caci');
   E.taskCastBtn.classList.toggle('active',t==='cast');
   E.taskExplain.textContent=TASK_INFO[t].explain;
-  E.liveModeWrap.style.display = t==='casi'?'':'none';
+  E.liveModeWrap.style.display = t!=='cast'?'':'none';
+  const pb = t==='caci' ? S.caci.src==='media' : !live;
+  E.modeLiveBtn.classList.toggle('active',!pb); E.modePlaybackBtn.classList.toggle('active',pb);
+  if (t==='caci') E.modeExplain.textContent = pb
+    ? 'Playback: upload a video/audio file. “Start phase 1” plays it here and the notes appear in sync while it plays. When it ends (or you press “End source”), phase 2 runs on the part you played.'
+    : 'Live: capture a microphone, tab/screen audio or computer audio. Notes appear while the speaker talks.';
+  else if (t==='casi') E.modeExplain.textContent = live
+    ? 'Live mode processes a real-time audio stream (microphone, input device, tab/screen audio) with the system’s actual ASR/MT delay.'
+    : 'Playback mode processes an uploaded audio/video file. ASR/MT display is synchronized to the media timeline, with an optional fixed subtitle delay to simulate live latency.';
   E.asrBlock.style.display = t==='cast'?'none':'';
   E.caciAsrRow.style.display = t==='caci'?'':'none';
   E.ocrRow.style.display = t==='cast'?'':'none';
   E.asrLabel.textContent = t==='caci' ? 'Phase 1 ASR — live notes while listening' : 'ASR engine (speech recognition)';
   E.mtLabel.textContent = t==='caci' ? 'MT engine (used in both phases)' : t==='cast' ? 'MT engine (translation reference)' : 'MT engine (machine translation)';
-  E.grpLive.style.display = (t==='caci' || (t==='casi' && live))?'':'none';
-  E.grpMedia.style.display = (t==='casi' && !live)?'':'none';
+  E.grpLive.style.display = ((t==='caci' && !pb) || (t==='casi' && live))?'':'none';
+  E.grpMedia.style.display = (t!=='cast' && pb)?'':'none';
+  if (t!=='cast' && pb) E.grpMedia.open=true;
   E.grpProc.style.display = t==='casi'?'':'none';
   E.grpCaci.style.display = t==='caci'?'':'none';
   E.grpCast.style.display = t==='cast'?'':'none';
@@ -2876,8 +2917,8 @@ E.taskCastBtn.onclick=()=>setTask('cast');
 
 function refreshTaskControls(){
   const C=S.caci, ready=S.ready.asr&&S.ready.mt;
-  E.caciStart.disabled = S.processing || C.running || S.initializing;
-  E.caciStart.title = !ready?'Initialize engines first':'';
+  E.caciStart.disabled = S.processing || C.running || S.initializing || (caciMedia() && !S.media.loaded);
+  E.caciStart.title = !ready?'Initialize engines first': (caciMedia() && !S.media.loaded)?'Upload a media file first':'';
   E.caciEnd.disabled = !(S.processing && C.phase===1);
   E.caciRerun.disabled = C.running || C.phase===1 || !C.samples;
   E.caciNew.disabled = C.running || (!C.samples && !S.segments.length);
@@ -2944,6 +2985,8 @@ function caciSetView(v){
 async function caciStart(){
   const C=S.caci;
   if (S.processing || C.running) return;
+  if (caciMedia() && !S.media.loaded){ setStatus(E.caciStatus,'Upload a video or audio file first (Media file section).','err'); return; }
+  if (!(S.ready.asr&&S.ready.mt) && caciMedia()){ setStatus(E.caciStatus,'Press “Initialize engines” first.','err'); refreshControls(); return; }
   if (!S.cap.active){ await startCapture(); if (!S.cap.active) return; }
   if (!(S.ready.asr&&S.ready.mt)){ setStatus(E.caciStatus,'Capture is on. Press “Initialize engines”, then “Start phase 1” again.','err'); refreshControls(); return; }
   // a new passage starts with an empty output
@@ -2953,7 +2996,9 @@ async function caciStart(){
   startLiveProcessing();
   if (!S.processing){ C.phase=0; return; }
   C.startT=liveT();
-  setStatus(E.caciStatus,'Phase 1: listening and taking notes… press “End source → phase 2” when the speaker stops.','busy');
+  setStatus(E.caciStatus, caciMedia()
+    ? 'Phase 1: the file is playing and notes appear in sync. Pause it with the player if needed. Phase 2 starts when it ends, or press “End source → phase 2” at any point.'
+    : 'Phase 1: listening and taking notes… press “End source → phase 2” when the speaker stops.','busy');
   logEvent('caci-phase1-start');
   refreshChips(); refreshControls();
 }
@@ -2961,6 +3006,7 @@ async function caciEnd(){
   const C=S.caci;
   if (C.phase!==1) return;
   stopLiveProcessing(true);
+  if (S.cap.kind==='media'){ try{ E.player.pause(); }catch(e){} stopCapture(); }
   C.phase=2;
   logEvent('caci-phase1-end',{recordedSeconds:round3(C.samples/SR16)});
   await caciPhase2();
@@ -3056,7 +3102,7 @@ function caciReset(silent){
   C.abort=true; C.phase=0; C.chunks=[]; C.samples=0; C.view='final';
   clearOutput(); E.segEmpty.innerHTML=emptyText();
   caciSetView('final');
-  if (!silent){ setStatus(E.caciStatus,'Ready for a new passage. Capture is still on; press “Start phase 1”.'); logEvent('caci-new-passage'); }
+  if (!silent){ setStatus(E.caciStatus, caciMedia() ? 'Ready for a new passage. Press “Start phase 1” to play on from the current position.' : 'Ready for a new passage. Capture is still on; press “Start phase 1”.'); logEvent('caci-new-passage'); }
 }
 E.caciStart.onclick=caciStart;
 E.caciEnd.onclick=caciEnd;
