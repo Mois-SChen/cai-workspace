@@ -13,3 +13,9 @@ One page, one engine catalog; each mode shows only the engines that apply and re
 - **CACI — consecutive** (default): *phase 1* captures the source (tab, system audio or microphone) and shows a live transcript as notes, while the audio is kept in the tab's memory; *phase 2* recognizes the whole passage again with a separate, quality-first ASR engine (free: same in-browser model on whole utterances, or in-browser Whisper; with a key: Groq/OpenAI Whisper, SiliconFlow SenseVoice, custom) and translates each sentence with the preceding text as context. A button switches between phase-1 notes and the phase-2 result.
 - **CAST — sight translation**: paste text, or load/paste/photograph an image and run OCR (free: Tesseract.js in the browser; with a key: GLM-4.6V-Flash (free model), Qwen-VL-OCR, OpenAI vision, custom). The OCR text can be corrected, then it is shown sentence by sentence with an MT reference. No ASR.
 - **CASI — simultaneous**: the low-latency live/playback workflow above.
+
+## Panel, guide and theme
+
+- The left panel lists the steps of the current mode in the order they are done (1 → 3 or 4). The step to do now is outlined and unfolded; finished steps get a check mark. Optional tools (terminology, display, export, diagnostics) sit below the steps.
+- A floating guide points at the next button. It overlays the page, takes no layout space, puts itself away while text is streaming, and can be turned off with the “引导” button. Longer explanations are in the “?” tips.
+- Light theme by default, dark theme with one click. Both choices are remembered in the browser (`cai_guide`, `cai_theme`).

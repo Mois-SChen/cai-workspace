@@ -4,28 +4,48 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>CAI Workspace — Computer-Assisted Interpreting Tool</title>
+<script>
+// Light is the default; the choice is remembered in this browser.
+try{ if (localStorage.getItem('cai_theme')==='dark') document.documentElement.dataset.theme='dark'; }catch(e){}
+</script>
 <style>
 :root{
-  --bg:#0e1320; --bg2:#121a2b; --panel:#151d2f; --panel2:#1a2438; --edge:#26324c; --edge2:#31405f;
-  --text:#e9eef7; --dim:#93a0b8; --faint:#5c6a85;
-  --accent:#4da3ff; --accent2:#2f7fe0; --ok:#3ddc97; --warn:#ffb454; --err:#ff6d6d;
-  --numbg:rgba(77,163,255,.20); --numline:#4da3ff; --termbg:rgba(255,194,71,.20); --termline:#ffc247;
+  color-scheme:light;
+  --bg:#eef1f6; --bg2:#f8f9fc; --panel:#ffffff; --panel2:#f1f4f9; --hover:#e4eaf4; --edge:#d9dfe9; --edge2:#c0c9d8;
+  --text:#1b2433; --dim:#4a566b; --faint:#5e6a7f;
+  --accent:#1f66c1; --accent2:#2468c0; --accent2h:#1b57a5; --ok:#10754a; --warn:#925400; --err:#b8292f;
+  --accent-rgb:31,102,193; --ok-rgb:16,117,74; --warn-rgb:178,106,0; --err-rgb:184,41,47; --violet-rgb:98,70,200;
+  --numbg:rgba(31,102,193,.14); --numline:#1f66c1; --numtxt:#174f97;
+  --termbg:rgba(224,158,20,.22); --termline:#c98a00; --termtxt:#714900;
+  --caci:#7a4f00; --cast:#5236ad; --errtxt:#8f1f25; --warntxt:#6e4000; --errsoft:#fbeaec; --errline:#dba7ad;
+  --overlay:rgba(255,255,255,.9); --imgbg:#e3e8f0; --backdrop:rgba(27,36,51,.42); --shadow:0 10px 32px rgba(27,36,51,.2); --wave:#b4c0d3;
   --radius:10px; --sidebar-w:308px; --font-panel:17px;
+}
+:root[data-theme=dark]{
+  color-scheme:dark;
+  --bg:#0e1320; --bg2:#121a2b; --panel:#151d2f; --panel2:#1a2438; --hover:#223052; --edge:#26324c; --edge2:#31405f;
+  --text:#e9eef7; --dim:#a3afc5; --faint:#8491aa;
+  --accent:#4da3ff; --accent2:#2768bd; --accent2h:#3377cf; --ok:#3ddc97; --warn:#ffb454; --err:#ff6d6d;
+  --accent-rgb:77,163,255; --ok-rgb:61,220,151; --warn-rgb:255,180,84; --err-rgb:255,109,109; --violet-rgb:124,92,255;
+  --numbg:rgba(77,163,255,.20); --numline:#4da3ff; --numtxt:#bcd9ff;
+  --termbg:rgba(255,194,71,.20); --termline:#ffc247; --termtxt:#ffe1a8;
+  --caci:#ffd27a; --cast:#b9a6ff; --errtxt:#ffb3b3; --warntxt:#ffd9a3; --errsoft:#42222e; --errline:#5b3140;
+  --overlay:rgba(10,14,24,.85); --imgbg:#0b0f18; --backdrop:var(--backdrop); --shadow:0 10px 32px rgba(0,0,0,.5); --wave:#2c3a58;
 }
 *{box-sizing:border-box; margin:0; padding:0}
 html,body{height:100%}
 body{background:var(--bg); color:var(--text); font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue","PingFang SC","Microsoft YaHei",sans-serif; font-size:14px; overflow:hidden}
 button{font:inherit; color:inherit; cursor:pointer; border:1px solid var(--edge2); background:var(--panel2); border-radius:8px; padding:6px 10px; transition:background .15s,border-color .15s}
-button:hover:not(:disabled){background:#223052; border-color:#3d5080}
+button:hover:not(:disabled){background:var(--hover); border-color:var(--accent)}
 button:disabled{opacity:.38; cursor:not-allowed}
-button.primary{background:var(--accent2); border-color:var(--accent2); font-weight:600}
-button.primary:hover:not(:disabled){background:#3a8ae8}
-button.danger{border-color:#5b3140}
-button.danger:hover:not(:disabled){background:#42222e; border-color:#7a3a4e}
+button.primary{color:#fff; background:var(--accent2); border-color:var(--accent2); font-weight:600}
+button.primary:hover:not(:disabled){background:var(--accent2h)}
+button.danger{border-color:var(--errline)}
+button.danger:hover:not(:disabled){background:var(--errsoft); border-color:var(--err)}
 select,input[type=text],input[type=number]{font:inherit; color:var(--text); background:var(--bg2); border:1px solid var(--edge2); border-radius:8px; padding:6px 8px; width:100%}
 select:focus,input:focus{outline:1px solid var(--accent)}
 input[type=range]{width:100%; accent-color:var(--accent)}
-label.fld{display:block; color:var(--dim); font-size:12px; margin:8px 0 3px}
+label.fld,div.fld{display:block; color:var(--dim); font-size:12px; margin:8px 0 3px}
 .hint{color:var(--faint); font-size:11.5px; line-height:1.45; margin-top:5px}
 .row{display:flex; gap:6px; align-items:center}
 .row>*{flex:1}
@@ -41,7 +61,7 @@ label.fld{display:block; color:var(--dim); font-size:12px; margin:8px 0 3px}
 #sidebar::-webkit-scrollbar{width:8px}
 #sidebar::-webkit-scrollbar-thumb{background:var(--edge2); border-radius:4px}
 #brand{display:flex; align-items:center; gap:8px; margin-bottom:12px}
-#brand .logo{width:30px; height:30px; border-radius:8px; background:linear-gradient(135deg,var(--accent),#7c5cff); display:flex; align-items:center; justify-content:center; font-weight:700; font-size:13px}
+#brand .logo{width:30px; height:30px; border-radius:8px; background:linear-gradient(135deg,var(--accent),#7c5cff); display:flex; align-items:center; justify-content:center; font-weight:700; font-size:13px; color:#fff}
 #brand h1{font-size:15px; font-weight:650}
 #brand .sub{font-size:10.5px; color:var(--faint)}
 
@@ -53,7 +73,7 @@ label.fld{display:block; color:var(--dim); font-size:12px; margin:8px 0 3px}
 .modeSwitch.three button{font-size:12px; line-height:1.25}
 textarea{font:inherit; color:var(--text); background:var(--bg2); border:1px solid var(--edge2); border-radius:8px; padding:7px 8px; width:100%; resize:vertical; line-height:1.5}
 textarea:focus{outline:1px solid var(--accent)}
-#castImg{width:100%; height:100%; display:none; background:#0b0f18; object-fit:contain; cursor:zoom-in}
+#castImg{width:100%; height:100%; display:none; background:var(--imgbg); object-fit:contain; cursor:zoom-in}
 #sourceArea.cast-big{height:min(70vh,680px)}
 #sourceArea.cast-big #castImg{cursor:zoom-out}
 .segRow.para{border-top:2px solid var(--edge2)}
@@ -74,7 +94,7 @@ summary .ico{width:16px; text-align:center; color:var(--accent); font-size:12px}
 .statusLine.ok{color:var(--ok)} .statusLine.err{color:var(--err)} .statusLine.busy{color:var(--warn)}
 
 .dropZone{border:1.5px dashed var(--edge2); border-radius:10px; padding:16px 10px; text-align:center; color:var(--dim); font-size:12px; cursor:pointer; transition:border-color .15s,background .15s; margin-top:6px}
-.dropZone:hover,.dropZone.drag{border-color:var(--accent); background:rgba(77,163,255,.06)}
+.dropZone:hover,.dropZone.drag{border-color:var(--accent); background:rgba(var(--accent-rgb),.06)}
 .dropZone .big{font-size:20px; display:block; margin-bottom:4px}
 .fileTag{display:flex; align-items:center; gap:8px; background:var(--bg); border:1px solid var(--edge2); border-radius:8px; padding:7px 10px; margin-top:8px; font-size:12px}
 .fileTag .nm{flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--text)}
@@ -102,23 +122,23 @@ summary .ico{width:16px; text-align:center; color:var(--accent); font-size:12px}
 #topbar{display:flex; align-items:center; gap:10px; padding:8px 14px; border-bottom:1px solid var(--edge); background:var(--bg2); flex:0 0 auto; min-height:44px}
 #sideToggle{flex:0 0 auto; padding:5px 9px; font-size:13px}
 #modeBadge{flex:0 0 auto; font-size:11px; font-weight:700; letter-spacing:.06em; padding:4px 10px; border-radius:20px; text-transform:uppercase}
-#modeBadge.live{background:rgba(61,220,151,.15); color:var(--ok); border:1px solid rgba(61,220,151,.4)}
-#modeBadge.playback{background:rgba(77,163,255,.14); color:var(--accent); border:1px solid rgba(77,163,255,.4)}
-#modeBadge.caci{background:rgba(255,194,71,.13); color:#ffd27a; border:1px solid rgba(255,194,71,.4)}
-#modeBadge.cast{background:rgba(124,92,255,.16); color:#b9a6ff; border:1px solid rgba(124,92,255,.45)}
+#modeBadge.live{background:rgba(var(--ok-rgb),.15); color:var(--ok); border:1px solid rgba(var(--ok-rgb),.4)}
+#modeBadge.playback{background:rgba(var(--accent-rgb),.14); color:var(--accent); border:1px solid rgba(var(--accent-rgb),.4)}
+#modeBadge.caci{background:rgba(var(--warn-rgb),.13); color:var(--caci); border:1px solid rgba(var(--warn-rgb),.4)}
+#modeBadge.cast{background:rgba(var(--violet-rgb),.16); color:var(--cast); border:1px solid rgba(var(--violet-rgb),.45)}
 #chips{display:flex; gap:6px; flex:1; flex-wrap:wrap; min-width:0}
 .chip{font-size:11px; padding:3px 9px; border-radius:20px; border:1px solid var(--edge2); color:var(--dim); background:var(--panel); white-space:nowrap; display:inline-flex; align-items:center; gap:5px}
 .chip .dot{width:7px; height:7px; border-radius:50%; background:var(--faint)}
-.chip.ok{color:var(--ok); border-color:rgba(61,220,151,.4)} .chip.ok .dot{background:var(--ok)}
-.chip.busy{color:var(--warn); border-color:rgba(255,180,84,.4)} .chip.busy .dot{background:var(--warn); animation:pulse 1s infinite}
-.chip.err{color:var(--err); border-color:rgba(255,109,109,.45)} .chip.err .dot{background:var(--err)}
-.chip.info{color:var(--accent); border-color:rgba(77,163,255,.4)} .chip.info .dot{background:var(--accent)}
+.chip.ok{color:var(--ok); border-color:rgba(var(--ok-rgb),.4)} .chip.ok .dot{background:var(--ok)}
+.chip.busy{color:var(--warn); border-color:rgba(var(--warn-rgb),.4)} .chip.busy .dot{background:var(--warn); animation:pulse 1s infinite}
+.chip.err{color:var(--err); border-color:rgba(var(--err-rgb),.45)} .chip.err .dot{background:var(--err)}
+.chip.info{color:var(--accent); border-color:rgba(var(--accent-rgb),.4)} .chip.info .dot{background:var(--accent)}
 @keyframes pulse{50%{opacity:.35}}
 #fsBtn{flex:0 0 auto; font-size:12px}
 
-#banner{display:none; margin:10px 14px 0; padding:10px 14px; border-radius:10px; background:rgba(255,109,109,.1); border:1px solid rgba(255,109,109,.4); color:#ffb3b3; font-size:13px; line-height:1.5; align-items:flex-start; gap:10px}
+#banner{display:none; margin:10px 14px 0; padding:10px 14px; border-radius:10px; background:rgba(var(--err-rgb),.1); border:1px solid rgba(var(--err-rgb),.4); color:var(--errtxt); font-size:13px; line-height:1.5; align-items:flex-start; gap:10px}
 #banner.on{display:flex}
-#banner.warn{background:rgba(255,180,84,.08); border-color:rgba(255,180,84,.4); color:#ffd9a3}
+#banner.warn{background:rgba(var(--warn-rgb),.08); border-color:rgba(var(--warn-rgb),.4); color:var(--warntxt)}
 #banner .bx{flex:0 0 auto; border:none; background:transparent; color:inherit; font-size:15px; padding:0 2px}
 #banner b{display:block; margin-bottom:2px}
 
@@ -143,20 +163,20 @@ summary .ico{width:16px; text-align:center; color:var(--accent); font-size:12px}
 #lvlWrap{width:130px; height:8px; background:var(--bg); border:1px solid var(--edge2); border-radius:4px; overflow:hidden; flex:0 0 auto}
 #lvlBar{height:100%; width:0%; background:linear-gradient(90deg,var(--ok),var(--warn)); transition:width .08s}
 #inputDot{width:9px; height:9px; border-radius:50%; background:var(--faint); flex:0 0 auto}
-#inputDot.on{background:var(--ok); box-shadow:0 0 8px rgba(61,220,151,.7)}
+#inputDot.on{background:var(--ok); box-shadow:0 0 8px rgba(var(--ok-rgb),.7)}
 #scopeCanvas,#waveCanvas{width:100%; flex:1; min-height:0; border-radius:6px; background:var(--bg); display:none}
 #scopeCanvas.on,#waveCanvas.on{display:block}
 #waveCanvas{cursor:pointer}
 #srcPlaceholder{position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:6px; color:var(--faint); font-size:13px; pointer-events:none}
 #srcPlaceholder .big{font-size:26px}
 #srcPlaceholder.off{display:none}
-#capBadge{position:absolute; top:8px; left:10px; z-index:5; display:none; font-size:11px; padding:3px 9px; border-radius:14px; background:rgba(10,14,24,.78); border:1px solid var(--edge2)}
+#capBadge{position:absolute; top:8px; left:10px; z-index:5; display:none; font-size:11px; padding:3px 9px; border-radius:14px; background:var(--overlay); border:1px solid var(--edge2)}
 #capBadge.on{display:inline-flex; gap:5px; align-items:center}
 #capBadge.good{color:var(--ok)} #capBadge.bad{color:var(--err)}
-#fsMini{position:absolute; top:8px; right:10px; z-index:5; font-size:11px; padding:3px 9px; background:rgba(10,14,24,.78)}
+#fsMini{position:absolute; top:8px; right:10px; z-index:5; font-size:11px; padding:3px 9px; background:var(--overlay)}
 #mediaCtl{position:absolute; bottom:8px; right:10px; z-index:5; display:none; gap:5px}
 #mediaCtl.on{display:flex}
-#mediaCtl button{font-size:11px; padding:3px 9px; background:rgba(10,14,24,.85)}
+#mediaCtl button{font-size:11px; padding:3px 9px; background:var(--overlay)}
 
 /* ---------- Support strip ---------- */
 #supportStrip{flex:0 1 auto; margin:8px 14px 0; border:1px solid var(--edge); border-radius:var(--radius); background:var(--panel); padding:8px 12px; display:flex; align-items:flex-start; gap:10px; min-height:44px; max-height:26vh}
@@ -167,8 +187,8 @@ summary .ico{width:16px; text-align:center; color:var(--accent); font-size:12px}
 #supportChips::-webkit-scrollbar-thumb{background:var(--edge2); border-radius:3px}
 #supportChips .empty{color:var(--faint); font-size:12px}
 .sChip{flex:0 0 auto; font-size:calc(var(--font-panel) * .8); padding:4px 10px; border-radius:8px; cursor:pointer; border:1px solid; white-space:nowrap}
-.sChip.num{background:var(--numbg); border-color:rgba(77,163,255,.45); color:#bcd9ff}
-.sChip.term{background:var(--termbg); border-color:rgba(255,194,71,.45); color:#ffe1a8}
+.sChip.num{background:var(--numbg); border-color:rgba(var(--accent-rgb),.45); color:var(--numtxt)}
+.sChip.term{background:var(--termbg); border-color:rgba(var(--warn-rgb),.45); color:var(--termtxt)}
 .sChip:hover{filter:brightness(1.25)}
 
 /* ---------- Text panels ---------- */
@@ -183,12 +203,12 @@ summary .ico{width:16px; text-align:center; color:var(--accent); font-size:12px}
 .segtext .draft{opacity:.62}
 #segScroll::-webkit-scrollbar-thumb{background:var(--edge2); border-radius:4px}
 #segEmpty{color:var(--faint); text-align:center; padding:40px 20px; font-size:13px; line-height:1.7}
-.segRow{display:grid; grid-template-columns:1fr 1fr; border-bottom:1px solid rgba(38,50,76,.5)}
+.segRow{display:grid; grid-template-columns:1fr 1fr; border-bottom:1px solid var(--edge)}
 .segRow.future{display:none}
 .segRow .cell{padding:9px 14px 10px; line-height:1.65; min-width:0; overflow-wrap:break-word}
 .segRow .cell.src{border-right:1px solid var(--edge2)}
 .segRow .stamp{display:block; font-size:10px; color:var(--faint); font-family:ui-monospace,Menlo,Consolas,monospace; margin-bottom:2px; user-select:none}
-.segRow.recent{background:rgba(77,163,255,.055)}
+.segRow.recent{background:rgba(var(--accent-rgb),.055)}
 .segRow.partial .segtext{color:var(--dim); font-style:italic}
 .segRow.partial .stamp::after{content:" · partial"; color:var(--warn)}
 .segtext .tok{transition:opacity .2s}
@@ -205,7 +225,7 @@ summary .ico{width:16px; text-align:center; color:var(--accent); font-size:12px}
 #segScroll.mode-numterm .segtext .tok{opacity:.10}
 #segScroll.mode-numterm .segtext mark{opacity:1}
 #segScroll.mode-num .segtext .tok.hid,#segScroll.mode-term .segtext .tok.hid,#segScroll.mode-numterm .segtext .tok.hid{opacity:0}
-#resumeScroll{position:absolute; bottom:14px; left:50%; transform:translateX(-50%); z-index:6; display:none; font-size:12px; padding:5px 14px; border-radius:16px; background:var(--accent2); border-color:var(--accent2); font-weight:600; box-shadow:0 4px 14px rgba(0,0,0,.4)}
+#resumeScroll{color:#fff; position:absolute; bottom:14px; left:50%; transform:translateX(-50%); z-index:6; display:none; font-size:12px; padding:5px 14px; border-radius:16px; background:var(--accent2); border-color:var(--accent2); font-weight:600; box-shadow:0 4px 14px rgba(0,0,0,.4)}
 #resumeScroll.on{display:block}
 
 /* ---------- Fullscreen layout: sidebar + toolbar hidden, source on top,
@@ -217,21 +237,65 @@ summary .ico{width:16px; text-align:center; color:var(--accent); font-size:12px}
 #stage:fullscreen #fsMini{font-size:12px; padding:5px 12px}
 
 /* ---------- Modal ---------- */
-#modalBack{position:fixed; inset:0; background:rgba(5,8,15,.7); z-index:50; display:none; align-items:center; justify-content:center; padding:20px}
+#modalBack{position:fixed; inset:0; background:var(--backdrop); z-index:50; display:none; align-items:center; justify-content:center; padding:20px}
 #modalBack.on{display:flex}
-#modal{background:var(--bg2); border:1px solid var(--edge2); border-radius:14px; max-width:680px; width:100%; max-height:84vh; display:flex; flex-direction:column; box-shadow:0 20px 60px rgba(0,0,0,.5)}
+#modal{background:var(--bg2); border:1px solid var(--edge2); border-radius:14px; max-width:680px; width:100%; max-height:84vh; display:flex; flex-direction:column; box-shadow:var(--shadow)}
 #modal header{display:flex; align-items:center; padding:14px 20px; border-bottom:1px solid var(--edge); font-weight:700; font-size:15px}
 #modal header button{margin-left:auto; border:none; background:transparent; font-size:18px; color:var(--dim); padding:0 4px}
 #modal .mBody{padding:16px 20px 22px; overflow-y:auto; font-size:13px; line-height:1.65; color:var(--dim)}
 #modal .mBody h3{color:var(--text); font-size:13.5px; margin:16px 0 6px}
 #modal .mBody h3:first-child{margin-top:0}
-#modal .mBody code{background:var(--bg); border:1px solid var(--edge); padding:1px 6px; border-radius:5px; font-size:12px; color:#bcd9ff}
+#modal .mBody code{background:var(--bg); border:1px solid var(--edge); padding:1px 6px; border-radius:5px; font-size:12px; color:var(--numtxt)}
 #modal .mBody ul{margin:4px 0 8px 18px}
 #modal .mBody li{margin:3px 0}
 #modal .mBody table{border-collapse:collapse; margin:6px 0; width:100%; font-size:12px}
 #modal .mBody td,#modal .mBody th{border:1px solid var(--edge2); padding:5px 9px; text-align:left}
 #modal .mBody th{color:var(--text); background:var(--panel)}
 .kbd{border:1px solid var(--edge2); border-bottom-width:2px; border-radius:5px; padding:0 6px; font-size:11px; background:var(--bg)}
+
+/* ---------- Steps: numbered in the order they are done ---------- */
+#brand .tools{margin-left:auto; display:flex; gap:5px}
+#brand .tools button{padding:4px 8px; font-size:12px; white-space:nowrap}
+#brand .tools button[aria-pressed=true]{color:var(--accent); border-color:var(--accent)}
+.secLabel{display:flex; align-items:center; gap:6px; font-size:12px; font-weight:600; color:var(--dim); margin:0 2px 5px}
+.secLabel.opt{margin:16px 2px 6px}
+.tipSrc{display:none}
+.tip{flex:0 0 auto; width:17px; height:17px; padding:0; border-radius:50%; font-size:11px; font-weight:700; line-height:1; color:var(--dim); background:transparent; border:1px solid var(--edge2); display:inline-flex; align-items:center; justify-content:center; vertical-align:middle}
+.tip:hover,.tip:focus-visible{color:var(--accent); border-color:var(--accent)}
+.langRow{display:grid; grid-template-columns:1fr 34px 1fr; gap:6px; align-items:end}
+.langRow label.fld{margin-top:4px}
+.langRow button{padding:6px 0}
+details.step>summary .num{flex:0 0 auto; width:21px; height:21px; border-radius:50%; border:1.5px solid var(--edge2); color:var(--dim); font-size:12px; font-weight:700; display:inline-flex; align-items:center; justify-content:center}
+details.step>summary .state{margin-left:auto; font-size:11px; font-weight:500; color:var(--dim); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:118px}
+details.step>summary .state+.chev{margin-left:0}
+details.step.now{border-color:var(--accent)}
+details.step.now>summary .num{background:var(--accent2); border-color:var(--accent2); color:#fff}
+details.step.now>summary .state{color:var(--accent); font-weight:600}
+details.step.done>summary .num{background:rgba(var(--ok-rgb),.14); border-color:var(--ok); color:var(--ok)}
+details.step.done>summary .state{color:var(--ok)}
+details.sub{margin-top:10px; border-top:1px solid var(--edge); padding-top:8px}
+details.sub>summary{cursor:pointer; font-size:12px; color:var(--dim); line-height:1.5}
+details.sub>summary:hover{color:var(--accent)}
+#srcInner .modeSwitch{margin:4px 0 6px}
+#srcInner .modeSwitch button{padding:6px 4px; font-size:12.5px}
+:focus-visible{outline:2px solid var(--accent); outline-offset:1px}
+.guideTarget{outline:2px solid var(--accent)!important; outline-offset:3px}
+
+/* ---------- Floating guide + hover tips: fixed layer, never part of the layout ---------- */
+#guide,#tipBox{position:fixed; z-index:40; display:none; background:var(--panel); color:var(--text); border:1px solid var(--accent); border-radius:10px; box-shadow:var(--shadow); font-size:13px; line-height:1.6}
+#guide{width:290px; padding:11px 14px 10px}
+#guide.on,#tipBox.on{display:block}
+#guide .gStep{font-size:11.5px; font-weight:600; color:var(--accent)}
+#guide .gTitle{font-weight:650; font-size:14px; margin:1px 22px 3px 0}
+#guide .gText{color:var(--dim)}
+#guide .gClose{position:absolute; top:6px; right:8px; border:none; background:transparent; color:var(--dim); padding:2px 5px}
+#guide .gOff{margin-top:7px; border:none; background:transparent; color:var(--dim); font-size:12px; padding:0; text-decoration:underline}
+#guide::before{content:""; position:absolute; left:-7px; top:var(--arrow,18px); width:12px; height:12px; background:var(--panel); border-left:1px solid var(--accent); border-bottom:1px solid var(--accent); transform:rotate(45deg)}
+#guide.below::before{left:24px; top:-7px; transform:rotate(135deg)}
+#tipBox{z-index:60; max-width:320px; padding:9px 12px; border-color:var(--edge2); font-size:12.5px; color:var(--dim)}
+#tipBox b{color:var(--text)}
+#tipBox code{background:var(--bg); padding:0 4px; border-radius:4px}
+@media (prefers-reduced-motion:reduce){*{transition:none!important; animation:none!important}}
 </style>
 </head>
 <body>
@@ -241,40 +305,34 @@ summary .ico{width:16px; text-align:center; color:var(--accent); font-size:12px}
 <aside id="sidebar">
   <div id="brand">
     <div class="logo">CAI</div>
-    <div><h1>CAI Workspace</h1><div class="sub">Computer-Assisted Interpreting</div></div>
+    <div><h1>CAI Workspace</h1></div>
+    <div class="tools">
+      <button id="guideBtn" aria-pressed="true" title="打开 / 关闭操作引导 Step-by-step guide">引导</button>
+      <button id="themeBtn" title="切换浅色 / 深色界面 Light / dark">深色</button>
+    </div>
   </div>
 
+  <div class="secLabel">先选模式 Mode <button type="button" class="tip" data-tip="taskExplain" aria-label="模式说明">?</button></div>
   <div class="modeSwitch three" id="taskSwitch">
     <button id="taskCaciBtn" class="active" title="CACI — computer-assisted consecutive interpreting">CI 交传</button>
     <button id="taskCastBtn" title="CAST — computer-assisted sight translation">ST 视译</button>
     <button id="taskCasiBtn" title="CASI — computer-assisted simultaneous interpreting">SI 同传</button>
   </div>
-  <div id="taskExplain"></div>
-  <div id="liveModeWrap">
-  <div class="modeSwitch">
-    <button id="modeLiveBtn" class="active">● Live</button>
-    <button id="modePlaybackBtn">▶ Playback</button>
-  </div>
-  <div id="modeExplain">Live mode processes a real-time audio stream (microphone, input device, tab/screen audio) with the system's actual ASR/MT delay.</div>
-  </div>
-
-  <!-- Languages -->
-  <details class="group" open id="grpLang">
-    <summary><span class="ico">🌐</span>Languages<span class="chev">▶</span></summary>
+  <div id="taskExplain" class="tipSrc"></div>
+  <!-- Step 1: languages + engines -->
+  <details class="group step" open id="grpEngines">
+    <summary><span class="num">1</span>语言与引擎 Prepare<span class="state"></span><span class="chev">▶</span></summary>
     <div class="body">
-      <label class="fld" for="srcLang">Source language — the language being spoken / played</label>
-      <select id="srcLang"></select>
-      <label class="fld" for="tgtLang">Target language — the language support text is translated into</label>
-      <select id="tgtLang"></select>
-      <div class="btnGrid"><button id="swapLang" class="wide">⇄ Swap direction</button></div>
-      <div class="hint" id="langHint"></div>
-    </div>
-  </details>
-
-  <!-- Engines -->
-  <details class="group" open id="grpEngines">
-    <summary><span class="ico">①</span>ASR &amp; MT engines — initialize first<span class="chev">▶</span></summary>
-    <div class="body">
+      <div class="langRow">
+        <div><label class="fld" for="srcLang">源语 Source</label><select id="srcLang"></select></div>
+        <button id="swapLang" title="交换方向 Swap direction" aria-label="交换方向 Swap direction">⇄</button>
+        <div><label class="fld" for="tgtLang">目标语 Target</label><select id="tgtLang"></select></div>
+      </div>
+      <div class="tipSrc" id="langHint"></div>
+      <div class="btnGrid"><button id="initEngines" class="primary wide">加载引擎 Initialize engines</button></div>
+      <div class="statusLine" id="initStatus">Engines not initialized.</div>
+      <details class="sub" id="advEngines">
+        <summary><span id="advSummary">更换引擎 Change engines</span></summary>
       <div id="asrBlock">
       <label class="fld" for="asrEngine" id="asrLabel">ASR engine (speech recognition)</label>
       <select id="asrEngine">
@@ -366,98 +424,109 @@ summary .ico{width:16px; text-align:center; color:var(--accent); font-size:12px}
         <input type="text" id="mtBase" placeholder="https://host/v1" autocomplete="off">
         <div class="hint">LLM-based MT: your terminology list is injected into the translation prompt as hard constraints.</div>
       </div>
-      <div class="hint">API keys are saved only in this browser (never in exported files) and sent only to the selected provider.</div>
-      <div class="btnGrid"><button id="initEngines" class="primary wide">Initialize engines</button></div>
-      <div class="statusLine" id="initStatus">Engines not initialized.</div>
+      <div class="hint">API key 只保存在本浏览器，不会写入导出文件，只发给所选服务商。</div>
+      </details>
     </div>
   </details>
 
-  <!-- Terminology -->
-  <details class="group" id="grpTerms">
-    <summary><span class="ico">📚</span>Terminology (optional)<span class="chev">▶</span></summary>
-    <div class="body">
-      <div class="dropZone" id="termDrop"><span class="big">📄</span>Upload bilingual term list<br>TXT, XLS or XLSX</div>
-      <input type="file" id="termFile" accept=".txt,.csv,.tsv,.xls,.xlsx" style="display:none">
-      <div id="termTag" class="fileTag" style="display:none"><span>📚</span><span class="nm"></span><button class="x" id="clearTerms" title="Clear terminology">✕</button></div>
-      <div class="statusLine" id="termStatus">No terminology loaded.</div>
-      <div class="btnGrid"><button id="sampleTerms" class="wide">⬇ Download sample file</button></div>
-      <div class="hint"><b>Format:</b> one term pair per line/row — source term, then target term, separated by a Tab, comma, or in two spreadsheet columns. Example: <code>carbon neutrality&nbsp;→&nbsp;碳中和</code></div>
-    </div>
-  </details>
-
-  <!-- Live input source -->
-  <details class="group" open id="grpLive">
-    <summary><span class="ico">②</span>Input source (live) — start capture<span class="chev">▶</span></summary>
-    <div class="body">
-      <label class="fld" for="liveSource">Live input source</label>
+  <!-- Step 2: source -->
+  <details class="group step" open id="grpSource">
+    <summary><span class="num">2</span>声音来源 Source<span class="state"></span><span class="chev">▶</span></summary>
+    <div class="body" id="srcInner">
+  <div id="liveModeWrap">
+  <div class="fld">实时声音，还是现成的文件？ <button type="button" class="tip" data-tip="modeExplain" aria-label="实时与播放文件的说明">?</button></div>
+  <div class="modeSwitch" role="group">
+    <button id="modeLiveBtn" class="active">● 实时 Live</button>
+    <button id="modePlaybackBtn">▶ 文件 Playback</button>
+  </div>
+  <div id="modeExplain" class="tipSrc"></div>
+  </div>
+      <div id="grpLive">
+      <label class="fld" for="liveSource">从哪里采集声音 Input <button type="button" class="tip" data-tip="liveHint" aria-label="采集说明">?</button></label>
       <select id="liveSource"></select>
       <div class="btnGrid">
-        <button id="refreshDevs">↻ Refresh devices</button>
-        <button id="captureGuideBtn">? Capture guide</button>
-        <button id="startCap" class="primary">Start capture</button>
+        <button id="startCap" class="primary wide">开始采集 Start capture</button>
         <button id="pauseCap">Pause</button>
         <button id="resumeCap">Resume</button>
         <button id="stopCap" class="danger">Stop capture</button>
-        <button id="clearLive" class="wide danger">Clear live session</button>
+        <button id="clearLive" class="danger">Clear session</button>
+        <button id="refreshDevs">↻ Refresh devices</button>
+        <button id="captureGuideBtn">采集说明 Guide</button>
       </div>
       <div class="statusLine" id="capStatus">No capture running.</div>
-      <div class="hint">To transcribe sound playing on this computer, choose <b>Computer audio</b> — in the share dialog pick “Entire screen” and tick <b>“Also share system audio”</b> (Windows/ChromeOS). On macOS Chrome cannot capture system audio: use <b>Browser tab</b> capture for tab sound, or a virtual audio device (BlackHole) — see the capture guide.</div>
-    </div>
-  </details>
-
-  <!-- Playback media -->
-  <details class="group" id="grpMedia">
-    <summary><span class="ico">②</span>Media file (playback) — upload<span class="chev">▶</span></summary>
-    <div class="body">
-      <div class="dropZone" id="dropZone"><span class="big">⬆</span>Drop a video/audio file here<br>or click to browse</div>
+      <div class="tipSrc" id="liveHint">要识别电脑里正在播放的声音，选 <b>Computer audio</b>，在共享窗口里选“整个屏幕”并勾选<b>“同时分享系统音频”</b>（Windows / ChromeOS）。只要某个网页的声音，选 <b>Browser tab</b> 并勾选分享标签页音频。macOS 的 Chrome 不能采集系统声音，请用标签页方式，或看“采集说明”。</div>
+      </div>
+      <div id="grpMedia" style="display:none">
+      <div class="dropZone" id="dropZone"><span class="big">⬆</span>把视频 / 音频拖到这里，或点击选择<br>Drop a file or click to browse</div>
       <input type="file" id="mediaFile" accept="video/*,audio/*,.mkv,.avi,.flac,.ogg,.m4a" style="display:none">
       <div id="mediaTag" class="fileTag" style="display:none"><span>🎞</span><span class="nm"></span><button class="x" id="clearMedia" title="Clear media">✕</button></div>
       <div class="statusLine" id="mediaStatus"></div>
-      <div class="hint">Video: MP4, WebM, MOV (browser-decodable). Audio: MP3, WAV, M4A, AAC, FLAC, OGG. AVI/MKV usually cannot be decoded by browsers — convert to MP4 first.</div>
+      <div class="hint">支持 MP4、WebM、MOV、MP3、WAV、M4A 等 <button type="button" class="tip" data-tip="mediaHint" aria-label="格式说明">?</button></div>
+      <div class="tipSrc" id="mediaHint">AVI 和 MKV 浏览器通常打不开，请先转成 MP4。文件只在本机播放和处理；如果选用需要 key 的云端引擎，音频会发给该服务商。</div>
+      </div>
     </div>
   </details>
 
+
   <!-- Processing -->
-  <details class="group" open id="grpCaci" style="display:none">
-    <summary><span class="ico">③</span>Consecutive (CACI) — two phases<span class="chev">▶</span></summary>
+  <details class="group step" open id="grpCaci" style="display:none">
+    <summary><span class="num">3</span>第一阶段：听 + 笔记 Listen<span class="state"></span><span class="chev">▶</span></summary>
     <div class="body">
-      <div class="hint">Phase 1: choose Live (capture) or Playback (a video/audio file played here) above, then press “Start phase 1”. The live transcript is your notes; the source audio is kept only in this tab’s memory. Phase 2: press “End source → phase 2”. The whole passage is recognized and translated again with the phase-2 engines for the best result.</div>
-      <div class="row" style="justify-content:space-between; margin-top:8px"><span style="font-size:12px; color:var(--dim)">Show MT during phase 1</span>
-        <label class="switch"><input type="checkbox" id="caciMt1" checked><span class="tr"></span></label></div>
       <div class="btnGrid">
-        <button id="caciStart" class="primary wide">● Start phase 1 (listen + notes)</button>
-        <button id="caciEnd" class="primary wide">■ End source → phase 2 (final ASR + MT)</button>
-        <button id="caciRerun">↻ Re-run phase 2</button>
-        <button id="caciNew" class="danger">New passage</button>
-        <button id="caciView" class="wide">Show phase-1 notes</button>
+        <button id="caciStart" class="primary wide">● 开始第一阶段 Start phase 1</button>
+        <button id="caciEnd" class="primary wide">■ 讲完了，进入第二阶段 End source</button>
       </div>
+      <div class="toggleRow"><span>笔记旁显示译文 Show MT <button type="button" class="tip" data-tip="caciHint" aria-label="两个阶段的说明">?</button></span>
+        <label class="switch"><input type="checkbox" id="caciMt1" checked><span class="tr"></span></label></div>
+      <div class="tipSrc" id="caciHint"><b>第一阶段</b>边听边出实时文字，当作笔记，原声只留在本页内存里。<b>第二阶段</b>把整段重新识别和翻译一遍，质量优先，不赶时间。</div>
       <div class="statusLine" id="caciStatus">Phase 1 not started.</div>
     </div>
   </details>
 
-  <details class="group" open id="grpCast" style="display:none">
-    <summary><span class="ico">②</span>Sight translation (CAST) — source text<span class="chev">▶</span></summary>
+  <details class="group step" open id="grpCaci2" style="display:none">
+    <summary><span class="num">4</span>第二阶段：定稿 Final result<span class="state"></span><span class="chev">▶</span></summary>
     <div class="body">
-      <textarea id="castText" rows="8" placeholder="Paste or type the source text here, or load an image below and run OCR (you can correct the OCR text here before translating)."></textarea>
-      <div class="dropZone" id="castDrop"><span class="big">🖼</span>Drop or paste (Ctrl+V) an image, or click to choose<br>photo, screenshot or scanned page</div>
+      <div class="statusLine" id="caciStatus2"></div>
+      <div class="btnGrid">
+        <button id="caciView" class="wide">Show phase-1 notes</button>
+        <button id="caciRerun">↻ Re-run phase 2</button>
+        <button id="caciNew">下一段 New passage</button>
+      </div>
+    </div>
+  </details>
+
+  <details class="group step" open id="grpCast" style="display:none">
+    <summary><span class="num">2</span>原文 Source text<span class="state"></span><span class="chev">▶</span></summary>
+    <div class="body">
+      <textarea id="castText" rows="7" placeholder="在这里粘贴原文；或在下面放一张图片，识别出的文字会出现在这里，可先改正。
+Paste the source text, or load an image below."></textarea>
+      <div class="dropZone" id="castDrop"><span class="big">🖼</span>拖入或粘贴 (Ctrl+V) 图片，或点击选择<br>Photo, screenshot or scan</div>
       <input type="file" id="castFile" accept="image/*" style="display:none">
       <input type="file" id="castCam" accept="image/*" capture="environment" style="display:none">
       <div id="castImgTag" class="fileTag" style="display:none"><span>🖼</span><span class="nm"></span><button class="x" id="castClearImg" title="Remove image">✕</button></div>
       <div class="btnGrid">
         <button id="castCamBtn">📷 Take photo</button>
-        <button id="castOcrBtn">Run OCR → text</button>
-        <button id="castGo" class="primary wide">Translate sentence by sentence</button>
+        <button id="castOcrBtn">识别文字 Run OCR</button>
+      </div>
+    </div>
+  </details>
+
+  <details class="group step" open id="grpCast2" style="display:none">
+    <summary><span class="num">3</span>逐句翻译 Translate<span class="state"></span><span class="chev">▶</span></summary>
+    <div class="body">
+      <div class="btnGrid">
+        <button id="castGo" class="primary wide">逐句翻译 Translate</button>
         <button id="castClear" class="wide danger">Clear text, image and output</button>
       </div>
       <div class="statusLine" id="castStatus">Paste text or load an image.</div>
     </div>
   </details>
 
-  <details class="group" open id="grpProc">
-    <summary><span class="ico">③</span>Processing — start ASR + MT<span class="chev">▶</span></summary>
+  <details class="group step" open id="grpProc">
+    <summary><span class="num">3</span>开始识别与翻译 Start<span class="state"></span><span class="chev">▶</span></summary>
     <div class="body">
       <div class="btnGrid">
-        <button id="startProc" class="primary wide">Start ASR + MT processing</button>
+        <button id="startProc" class="primary wide">开始识别与翻译 Start ASR + MT</button>
         <button id="stopProc" class="danger">Stop processing</button>
         <button id="restartProc">Restart / Reprocess</button>
       </div>
@@ -469,9 +538,24 @@ summary .ico{width:16px; text-align:center; color:var(--accent); font-size:12px}
     </div>
   </details>
 
+  <div class="secLabel opt">可选 Optional</div>
+
+  <!-- Terminology -->
+  <details class="group" id="grpTerms">
+    <summary><span class="ico">📚</span>术语表 Terminology<span class="chev">▶</span></summary>
+    <div class="body">
+      <div class="dropZone" id="termDrop"><span class="big">📄</span>上传双语术语表<br>TXT, XLS or XLSX</div>
+      <input type="file" id="termFile" accept=".txt,.csv,.tsv,.xls,.xlsx" style="display:none">
+      <div id="termTag" class="fileTag" style="display:none"><span>📚</span><span class="nm"></span><button class="x" id="clearTerms" title="Clear terminology">✕</button></div>
+      <div class="statusLine" id="termStatus">No terminology loaded.</div>
+      <div class="btnGrid"><button id="sampleTerms" class="wide">⬇ Download sample file</button></div>
+      <div class="hint"><b>Format:</b> one term pair per line/row — source term, then target term, separated by a Tab, comma, or in two spreadsheet columns. Example: <code>carbon neutrality&nbsp;→&nbsp;碳中和</code></div>
+    </div>
+  </details>
+
   <!-- Display -->
   <details class="group" id="grpDisplay">
-    <summary><span class="ico">🖥</span>Display<span class="chev">▶</span></summary>
+    <summary><span class="ico">🖥</span>显示 Display<span class="chev">▶</span></summary>
     <div class="body">
       <label class="fld" for="dispMode">Display mode</label>
       <select id="dispMode">
@@ -502,7 +586,7 @@ summary .ico{width:16px; text-align:center; color:var(--accent); font-size:12px}
 
   <!-- Session -->
   <details class="group" id="grpSession">
-    <summary><span class="ico">💾</span>Session &amp; export<span class="chev">▶</span></summary>
+    <summary><span class="ico">💾</span>会话与导出 Session &amp; export<span class="chev">▶</span></summary>
     <div class="body">
       <div class="btnGrid">
         <button id="clearOutput">Clear output</button>
@@ -516,7 +600,7 @@ summary .ico{width:16px; text-align:center; color:var(--accent); font-size:12px}
 
   <!-- Diagnostics -->
   <details class="group" id="grpDiag">
-    <summary><span class="ico">🩺</span>Diagnostics<span class="chev">▶</span></summary>
+    <summary><span class="ico">🩺</span>诊断 Diagnostics<span class="chev">▶</span></summary>
     <div class="body">
       <div id="diagLog" style="font-family:ui-monospace,Menlo,Consolas,monospace; font-size:10.5px; line-height:1.5; max-height:220px; overflow-y:auto; background:var(--bg); border:1px solid var(--edge); border-radius:8px; padding:8px; color:var(--dim); word-break:break-word"></div>
       <div class="btnGrid"><button id="copyDiag" class="wide">Copy diagnostics</button></div>
@@ -524,7 +608,7 @@ summary .ico{width:16px; text-align:center; color:var(--accent); font-size:12px}
     </div>
   </details>
 
-  <div class="btnGrid"><button id="helpBtn" class="wide">ℹ Help &amp; documentation</button></div>
+  <div class="btnGrid"><button id="helpBtn" class="wide">ℹ 帮助 Help &amp; documentation</button></div>
 </aside>
 
 <!-- ================= MAIN STAGE ================= -->
@@ -552,7 +636,7 @@ summary .ico{width:16px; text-align:center; color:var(--accent); font-size:12px}
       <canvas id="scopeCanvas"></canvas>
       <canvas id="waveCanvas" title="Click to seek"></canvas>
     </div>
-    <div id="srcPlaceholder"><span class="big">🎧</span><span id="placeholderTxt">Select a live input source and start capture, or switch to Playback mode to upload a file.</span></div>
+    <div id="srcPlaceholder"><span class="big">🎧</span><span id="placeholderTxt"></span></div>
     <span id="capBadge"><span class="dot"></span><span id="capBadgeTxt"></span></span>
     <button id="fsMini" title="Fullscreen workspace">⛶</button>
     <div id="mediaCtl">
@@ -571,12 +655,17 @@ summary .ico{width:16px; text-align:center; color:var(--accent); font-size:12px}
       <div class="ph"><span class="tag">TARGET</span><span>MT · <span class="lg" id="tgtLangLabel">Chinese</span></span></div>
     </div>
     <div id="segScroll" class="hl mode-both">
-      <div id="segEmpty">No output yet.<br>Initialize the engines, then start capture (live) or upload &amp; process a file (playback).</div>
+      <div id="segEmpty"></div>
     </div>
     <button id="resumeScroll">▼ Resume auto-scroll</button>
   </section>
 </main>
 </div>
+
+<!-- Floating layers: positioned over the page, they take no layout space -->
+<div id="guide" role="status"><button class="gClose" id="guideClose" aria-label="收起这条提示" title="收起这条提示">✕</button>
+  <div class="gStep"></div><div class="gTitle"></div><div class="gText"></div><button class="gOff" id="guideOff">关闭引导</button></div>
+<div id="tipBox" role="tooltip"></div>
 
 <!-- ================= MODAL ================= -->
 <div id="modalBack"><div id="modal">
@@ -600,6 +689,7 @@ const esc = t => String(t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>
 const clamp = (v,a,b)=>Math.max(a,Math.min(b,v));
 const fmtT = s => { s=Math.max(0,s); const m=Math.floor(s/60), ss=Math.floor(s%60); return String(m).padStart(2,'0')+':'+String(ss).padStart(2,'0'); };
 const round3 = v => (v==null||isNaN(v)) ? null : Math.round(v*1000)/1000;
+const cssVar = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
 const uid = (()=>{ let n=0; return ()=>(++n); })();
 
 /* ---------------- Languages ---------------- */
@@ -667,6 +757,7 @@ const E = {};
  'ocrRow','ocrEngine','ocrKeyRow','ocrKeyName','ocrKey','ocrModel','ocrBase',
  'grpCaci','grpCast','grpProc','caciMt1','caciStart','caciEnd','caciRerun','caciNew','caciView','caciStatus',
  'asrLangHint','caciLangHint',
+ 'advEngines','advSummary','grpEngines','grpSource','grpCaci2','grpCast2','caciStatus2','guide','guideBtn','guideClose','guideOff','themeBtn','tipBox',
  'castText','castDrop','castFile','castCam','castImgTag','castClearImg','castCamBtn','castOcrBtn','castGo','castClear','castStatus','castImg'
 ].forEach(id => E[id] = document.getElementById(id));
 
@@ -1085,7 +1176,7 @@ function addSupportChips(seg){
   seg.terms.forEach(t=>mk('term',t.src+' ⇄ '+t.tgt,'Terminology pair ('+t.pairSrc+' ⇄ '+t.pairTgt+')'));
 }
 function flashRow(row){
-  row.style.transition='background .5s'; row.style.background='rgba(77,163,255,.18)';
+  row.style.transition='background .5s'; row.style.background='rgba(var(--accent-rgb),.18)';
   setTimeout(()=>{ row.style.background=''; },700);
 }
 
@@ -1208,7 +1299,7 @@ function clearOutput(){
   S.segments=[]; S.chipSeen.clear(); S.latWindow=[];
   E.segScroll.querySelectorAll('.segRow').forEach(r=>r.remove());
   E.segEmpty.style.display='';
-  E.segEmpty.innerHTML='No output yet.<br>Initialize the engines, then start capture (live) or upload &amp; process a file (playback).';
+  E.segEmpty.innerHTML=emptyText();
   E.supportChips.innerHTML='<span class="empty">Detected numbers and terminology matches will appear here.</span>';
   userScrolledUp=false; E.resumeScroll.classList.remove('on');
   refreshControls();
@@ -1314,11 +1405,10 @@ function setMode(mode){
   E.modePlaybackBtn.classList.toggle('active', mode==='playback');
   updateBadge();
   E.modeExplain.textContent = mode==='live'
-    ? 'Live mode processes a real-time audio stream (microphone, input device, tab/screen audio) with the system’s actual ASR/MT delay.'
-    : 'Playback mode processes an uploaded audio/video file. ASR/MT display is synchronized to the media timeline, with an optional fixed subtitle delay to simulate live latency.';
+    ? '实时：处理麦克风、标签页或电脑的声音，延迟就是系统的真实延迟。'
+    : '播放文件：文字跟着播放进度出现，可在“显示”里加固定的字幕延迟，模拟同传时的滞后。';
   E.grpLive.style.display = mode==='live'?'':'none';
   E.grpMedia.style.display = mode==='playback'?'':'none';
-  E.grpMedia.open = mode==='playback';
   if (S.task!=='casi') return;
   if (mode==='playback' && S.asrEngine==='webspeech'){
     S.asrEngine='whisper'; E.asrEngine.value='whisper'; invalidateEngines();
@@ -1367,6 +1457,7 @@ function refreshControls(){
   const has=S.segments.some(s=>s.srcText);
   E.exportJson.disabled=!has; E.exportCsv.disabled=!has;
   E.clearOutput.disabled=!has;
+  refreshSteps();
 }
 
 /* ---------- sidebar collapse / fullscreen ---------- */
@@ -1451,7 +1542,7 @@ function updateSourceArea(){
     if (S.cast.imgUrl){ E.castImg.src=S.cast.imgUrl; E.castImg.style.display='block'; A.classList.add('video-mode'); }
     else {
       E.srcPlaceholder.classList.remove('off');
-      E.placeholderTxt.textContent='Paste the source text in the sidebar, or load a photo/scan of it. The image stays visible here while you read.';
+      E.placeholderTxt.textContent='放入图片后，原图会一直显示在这里 · No image';
       A.classList.add('compact');
     }
     return;
@@ -1459,7 +1550,7 @@ function updateSourceArea(){
   if (S.mode==='live' && !caciMedia()){
     if (!S.cap.active){
       E.srcPlaceholder.classList.remove('off');
-      E.placeholderTxt.textContent='Select a live input source and press “Start capture”. For system audio from another app, use tab/screen capture with audio — see the capture guide.';
+      E.placeholderTxt.textContent='声音来源：在左侧第 2 步选择并开始采集 · No source yet';
       A.classList.add('compact');
     } else if (S.cap.kind==='display' && S.cap.stream.getVideoTracks().length){
       E.liveVideo.style.display='block'; A.classList.add('video-mode','fs-video');
@@ -1473,7 +1564,7 @@ function updateSourceArea(){
   } else {
     if (!S.media.loaded){
       E.srcPlaceholder.classList.remove('off');
-      E.placeholderTxt.textContent='Upload a local video or audio file in the sidebar (Media file section).';
+      E.placeholderTxt.textContent='媒体文件：在左侧第 2 步选择 · No file yet';
       A.classList.add('compact');
     } else if (S.media.isVideo){
       E.player.style.display='block'; A.classList.add('video-mode');
@@ -1495,7 +1586,7 @@ async function startCapture(){
     let stream,kind,label;
     if (caciMedia()){
       // CACI playback: tap the audio of the file playing in the page (it stays audible).
-      if (!S.media.loaded) throw new Error('Upload a video or audio file first (Media file section).');
+      if (!S.media.loaded) throw new Error('Upload a video or audio file first (step 2).');
       const P=E.player;
       if (P.ended || (P.duration && P.currentTime>=P.duration-0.05)) P.currentTime=0;
       await P.play();
@@ -1644,7 +1735,7 @@ function drawScope(buf){
   const c=E.scopeCanvas, g=c.getContext('2d');
   if (c.width!==c.clientWidth) { c.width=c.clientWidth; c.height=c.clientHeight; }
   g.clearRect(0,0,c.width,c.height);
-  g.strokeStyle='#4da3ff'; g.lineWidth=1.6; g.beginPath();
+  g.strokeStyle=cssVar('--accent'); g.lineWidth=1.6; g.beginPath();
   const mid=c.height/2;
   for(let x=0;x<c.width;x++){
     const v=buf[Math.floor(x/c.width*buf.length)]||0;
@@ -2433,6 +2524,7 @@ async function initEngines(){
   }catch(err){
     S.ready.asr=false; S.ready.mt=false;
     diag('Engine init FAILED: '+friendly(err),'err');
+    E.advEngines.open=true;
     setStatus(E.initStatus,'Initialization failed: '+friendly(err),'err');
     showBanner('Engines not ready', friendly(err)+' — Whisper needs an internet connection the first time (it downloads the model, then it is cached) and works best in Chrome or Edge. Check your connection and any firewall/ad-blocker, then press “Initialize engines” again.','warn');
   }
@@ -2452,6 +2544,7 @@ function startLiveProcessing(){
   if (!(S.ready.asr&&S.ready.mt)){ setStatus(E.procStatus,'Initialize the engines first.','err'); return; }
   if (!S.cap.active){ setStatus(E.procStatus,'Start capture first.','err'); return; }
   S.processing=true;
+  if (!S.segments.length) E.segEmpty.textContent='正在听，文字会出现在这里…';
   liveSeg.reset(); sherpaReset();
   if (S.asrEngine==='webspeech'){
     if (S.cap.kind!=='mic')
@@ -2517,9 +2610,7 @@ E.player.addEventListener('loadedmetadata',()=>{
   if (!S.media.file) return;
   S.media.loaded=true; S.media.duration=E.player.duration||0;
   diag('Media loaded: '+fmtT(S.media.duration));
-  setStatus(E.mediaStatus,'Media loaded ✓ '+fmtT(S.media.duration)+(caciMedia()
-    ? ' — initialize engines, then press “Start phase 1”: the file plays and the notes appear in sync.'
-    : ' — initialize engines, then press “Start ASR + MT processing”.'),'ok');
+  setStatus(E.mediaStatus,'Media loaded ✓ '+fmtT(S.media.duration),'ok');
   updateSourceArea(); refreshChips(); refreshControls();
 });
 E.player.addEventListener('error',()=>{
@@ -2657,7 +2748,7 @@ async function processMedia(){
     setStatus(E.procStatus,'Processing complete ✓ '+S.segments.length+' segments. Press play — the display follows the media timeline'+(S.media.delay>0?' with a +'+S.media.delay.toFixed(1)+' s simulated delay.':'.'),'ok');
     logEvent('media-processed',{segments:S.segments.length});
   }catch(err){
-    if (err && err.aborted){ diag('Processing stopped by user'); setStatus(E.procStatus,'Processing stopped. Press “Start ASR + MT processing” to run it again.'); prog(0,''); }
+    if (err && err.aborted){ diag('Processing stopped by user'); setStatus(E.procStatus,'Processing stopped. Press “Start ASR + MT” to run it again.'); prog(0,''); }
     else { diag('Processing FAILED: '+friendly(err),'err'); setStatus(E.procStatus,'Processing failed.','err'); showBanner('Could not process this file', friendly(err)); prog(0,''); }
   }
   S.media.processing=false;
@@ -2743,23 +2834,23 @@ function drawWave(){
   const g=c.getContext('2d');
   if (c.width!==c.clientWidth){ c.width=c.clientWidth; c.height=c.clientHeight; }
   g.clearRect(0,0,c.width,c.height);
-  const mid=c.height/2;
+  const mid=c.height/2, cPlayed=cssVar('--accent'), cWave=cssVar('--wave');
   if (S.media.peaks){
     const pk=S.media.peaks, n=pk.length;
     for (let x=0;x<c.width;x++){
       const v=pk[Math.floor(x/c.width*n)]||0, h=Math.max(1,v*c.height*0.92);
       const played = S.media.duration && (x/c.width)<=(E.player.currentTime/S.media.duration);
-      g.fillStyle= played?'#4da3ff':'#2c3a58';
+      g.fillStyle= played?cPlayed:cWave;
       g.fillRect(x,mid-h/2,1,h);
     }
   } else {
-    g.fillStyle='#2c3a58'; g.fillRect(0,mid-1,c.width,2);
-    g.fillStyle='#5c6a85'; g.font='11px sans-serif';
+    g.fillStyle=cWave; g.fillRect(0,mid-1,c.width,2);
+    g.fillStyle=cssVar('--faint'); g.font='11px sans-serif';
     g.fillText('Waveform appears after processing.',10,mid-8);
   }
   if (S.media.duration){
     const x=(E.player.currentTime/S.media.duration)*c.width;
-    g.fillStyle='#ffb454'; g.fillRect(x-1,0,2,c.height);
+    g.fillStyle=cssVar('--warn'); g.fillRect(x-1,0,2,c.height);
   }
 }
 E.waveCanvas.onclick=e=>{
@@ -2806,10 +2897,11 @@ const HELP_FULL=
 '<h3>Two operating modes</h3>'+
 '<p><b>Live mode</b> processes a continuous real-time audio stream; ASR/MT appears with the system’s <i>actual</i> processing delay (no artificial delay control). <b>Playback mode</b> processes an uploaded audio/video file; ASR/MT display is synchronized to the media timeline, and you can add a <b>fixed subtitle delay</b> (e.g. 2 s shifts every caption 2 s later — it never accumulates) to simulate live ASR/MT latency while practising.</p>'+
 '<h3>Typical workflow</h3>'+
-'<ul><li>Pick source language (what is spoken) and target language (your support text).</li>'+
-'<li><b>Live:</b> choose an input source → Initialize engines → Start capture → Start processing → speak/stream.</li>'+
-'<li><b>Playback:</b> upload a file → Initialize engines → Start processing → play, seek, replay; adjust subtitle delay as needed. You can press play while processing is still running — text appears as each segment becomes ready, already synchronized to the timeline. In-browser transcription takes a while (often comparable to the media length on CPU; much faster with GPU or the “tiny” model).</li>'+
-'<li>Optionally load a terminology list at any point (applies to newly processed output; use Restart/Reprocess for existing output).</li></ul>'+
+'<p>The numbered steps on the left are always in the order you do them; the current step is outlined in blue. The “引导” button turns the floating guide on or off.</p>'+
+'<ul><li><b>CI 交传:</b> 1 initialize engines → 2 start capture, or choose a file → 3 start phase 1 (listen, live notes) → 4 phase 2 gives the final result.</li>'+
+'<li><b>ST 视译:</b> 1 initialize engines → 2 paste text, or load an image and run OCR → 3 translate.</li>'+
+'<li><b>SI 同传:</b> 1 initialize engines → 2 start capture, or choose a file → 3 start ASR + MT. For a file you can press play while processing is still running; text appears as each segment becomes ready.</li>'+
+'<li>Load a terminology list any time under “可选 Optional” (applies to newly processed output; use Restart/Reprocess for existing output).</li></ul>'+
 HELP_CAPTURE+
 '<h3>Engines</h3>'+
 '<p><b>Free ASR:</b> Whisper (in-browser) runs locally — the first initialization downloads the model (tiny ≈ 50 MB, base ≈ 80 MB, small ≈ 250 MB), then it is cached; it works for every input source and for files. Web Speech API (Chrome/Edge) is fast and light but microphone-only. <b>API-key ASR:</b> OpenAI Whisper API (platform.openai.com), Groq Whisper (console.groq.com — free tier, very fast), SiliconFlow SenseVoice (siliconflow.cn — strong Chinese), or any custom OpenAI-compatible transcription endpoint. These work for all input sources and files, with no model download.</p>'+
@@ -2834,9 +2926,9 @@ document.addEventListener('keydown',e=>{ if(e.key==='Escape') E.modalBack.classL
    Each mode remembers its own engine choice and keeps its own output while another mode is shown.
    ===================================================================== */
 const TASK_INFO={
-  casi:{badge:null, explain:'CASI — computer-assisted simultaneous interpreting. Lowest latency: text and translation appear while the speaker talks.'},
-  caci:{badge:'CI 交传', explain:'CACI — computer-assisted consecutive interpreting. Phase 1: listen while a live transcript serves as notes. Phase 2: the whole passage is recognized and translated again for the best quality; time does not matter.'},
-  cast:{badge:'ST 视译', explain:'CAST — computer-assisted sight translation. Paste text, or load a photo/scan (OCR turns it into text); the source is shown sentence by sentence with an MT reference. No speech recognition.'}
+  caci:{badge:'CI 交传', explain:'<b>CI 交传</b>：先听一段并看实时笔记，讲完后把整段重新识别、翻译一遍，质量优先。'},
+  cast:{badge:'ST 视译', explain:'<b>ST 视译</b>：粘贴文字或放一张图片，逐句对照原文和参考译文，不用语音识别。'},
+  casi:{badge:null, explain:'<b>SI 同传</b>：讲者一边说，文字和译文一边出，延迟最低。'}
 };
 function updateBadge(){
   const b=TASK_INFO[S.task].badge;
@@ -2874,27 +2966,27 @@ function setTask(task){
   logEvent('interpreting-mode',{mode:task.toUpperCase()});
 }
 function emptyText(){
-  if (S.task==='cast') return 'No output yet.<br>Paste the source text (or load an image and run OCR) in the sidebar, then press “Translate sentence by sentence”.';
-  if (S.task==='caci') return caciMedia()
-    ? 'No output yet.<br>Upload a video/audio file, initialize the engines, then press “Start phase 1”. The file plays and the notes appear in sync; phase 2 runs when it ends.'
-    : 'No output yet.<br>Initialize the engines, choose a source, then press “Start phase 1”. When the speaker finishes, press “End source → phase 2”.';
-  return 'No output yet.<br>Initialize the engines, then start capture (live) or upload &amp; process a file (playback).';
+  const li = S.task==='cast' ? ['加载引擎','粘贴原文，或放图片并识别文字','点“逐句翻译”']
+    : S.task==='caci' ? (caciMedia() ? ['加载引擎','选择视频 / 音频文件','点“开始第一阶段”，文件播放，笔记同步出现','播完自动进入第二阶段']
+                                     : ['加载引擎','选择声音来源并开始采集','点“开始第一阶段”，边听边看笔记','讲完后进入第二阶段'])
+    : S.mode==='live' ? ['加载引擎','选择声音来源并开始采集','开始识别与翻译'] : ['加载引擎','选择视频 / 音频文件','开始识别与翻译，然后播放'];
+  return '还没有内容。按左侧步骤操作：<br>'+li.map((x,i)=>(i+1)+'. '+x).join('<br>');
 }
 function applyTaskLayout(){
   const t=S.task, live=S.mode==='live';
   E.taskCasiBtn.classList.toggle('active',t==='casi');
   E.taskCaciBtn.classList.toggle('active',t==='caci');
   E.taskCastBtn.classList.toggle('active',t==='cast');
-  E.taskExplain.textContent=TASK_INFO[t].explain;
+  E.taskExplain.innerHTML=Object.values(TASK_INFO).map(x=>x.explain).join('<br>');
   E.liveModeWrap.style.display = t!=='cast'?'':'none';
   const pb = t==='caci' ? S.caci.src==='media' : !live;
   E.modeLiveBtn.classList.toggle('active',!pb); E.modePlaybackBtn.classList.toggle('active',pb);
   if (t==='caci') E.modeExplain.textContent = pb
-    ? 'Playback: upload a video/audio file. “Start phase 1” plays it here and the notes appear in sync while it plays. When it ends (or you press “End source”), phase 2 runs on the part you played.'
-    : 'Live: capture a microphone, tab/screen audio or computer audio. Notes appear while the speaker talks.';
+    ? '播放文件：第一阶段开始后，文件在本页播放，笔记同步出现；播完或手动结束后，对播放过的部分做第二阶段。'
+    : '实时：采集麦克风、标签页或电脑声音，讲者一边说，笔记一边出现。';
   else if (t==='casi') E.modeExplain.textContent = live
-    ? 'Live mode processes a real-time audio stream (microphone, input device, tab/screen audio) with the system’s actual ASR/MT delay.'
-    : 'Playback mode processes an uploaded audio/video file. ASR/MT display is synchronized to the media timeline, with an optional fixed subtitle delay to simulate live latency.';
+    ? '实时：处理麦克风、标签页或电脑的声音，延迟就是系统的真实延迟。'
+    : '播放文件：文字跟着播放进度出现，可在“显示”里加固定的字幕延迟，模拟同传时的滞后。';
   E.asrBlock.style.display = t==='cast'?'none':'';
   E.caciAsrRow.style.display = t==='caci'?'':'none';
   E.ocrRow.style.display = t==='cast'?'':'none';
@@ -2902,10 +2994,10 @@ function applyTaskLayout(){
   E.mtLabel.textContent = t==='caci' ? 'MT engine (used in both phases)' : t==='cast' ? 'MT engine (translation reference)' : 'MT engine (machine translation)';
   E.grpLive.style.display = ((t==='caci' && !pb) || (t==='casi' && live))?'':'none';
   E.grpMedia.style.display = (t!=='cast' && pb)?'':'none';
-  if (t!=='cast' && pb) E.grpMedia.open=true;
   E.grpProc.style.display = t==='casi'?'':'none';
-  E.grpCaci.style.display = t==='caci'?'':'none';
-  E.grpCast.style.display = t==='cast'?'':'none';
+  E.grpSource.style.display = t!=='cast'?'':'none';
+  E.grpCaci.style.display = E.grpCaci2.style.display = t==='caci'?'':'none';
+  E.grpCast.style.display = E.grpCast2.style.display = t==='cast'?'':'none';
   $('#srcLangLabel').parentNode.firstChild.textContent = t==='cast' ? 'Text · ' : 'ASR · ';
   E.segScroll.classList.toggle('caci-final', t==='caci' && S.caci.view==='final');
   E.segScroll.classList.toggle('caci-notes', t==='caci' && S.caci.view==='notes');
@@ -2923,7 +3015,7 @@ function refreshTaskControls(){
   E.caciRerun.disabled = C.running || C.phase===1 || !C.samples;
   E.caciNew.disabled = C.running || (!C.samples && !S.segments.length);
   E.caciView.disabled = !S.segments.some(s=>s.phase===2);
-  E.caciView.textContent = C.view==='notes' ? 'Show phase-2 final result' : 'Show phase-1 notes';
+  E.caciView.textContent = C.view==='notes' ? '看第二阶段定稿 Show final result' : '看第一阶段笔记 Show notes';
   E.castOcrBtn.disabled = S.cast.busy || !S.cast.img;
   E.castGo.disabled = S.cast.busy || S.initializing;
   E.castCamBtn.disabled = S.cast.busy;
@@ -2985,7 +3077,7 @@ function caciSetView(v){
 async function caciStart(){
   const C=S.caci;
   if (S.processing || C.running) return;
-  if (caciMedia() && !S.media.loaded){ setStatus(E.caciStatus,'Upload a video or audio file first (Media file section).','err'); return; }
+  if (caciMedia() && !S.media.loaded){ setStatus(E.caciStatus,'Upload a video or audio file first (step 2).','err'); return; }
   if (!(S.ready.asr&&S.ready.mt) && caciMedia()){ setStatus(E.caciStatus,'Press “Initialize engines” first.','err'); refreshControls(); return; }
   if (!S.cap.active){ await startCapture(); if (!S.cap.active) return; }
   if (!(S.ready.asr&&S.ready.mt)){ setStatus(E.caciStatus,'Capture is on. Press “Initialize engines”, then “Start phase 1” again.','err'); refreshControls(); return; }
@@ -2997,8 +3089,8 @@ async function caciStart(){
   if (!S.processing){ C.phase=0; return; }
   C.startT=liveT();
   setStatus(E.caciStatus, caciMedia()
-    ? 'Phase 1: the file is playing and notes appear in sync. Pause it with the player if needed. Phase 2 starts when it ends, or press “End source → phase 2” at any point.'
-    : 'Phase 1: listening and taking notes… press “End source → phase 2” when the speaker stops.','busy');
+    ? 'Phase 1: the file is playing and notes appear in sync. Pause it with the player if needed. Phase 2 starts when it ends, or press “End source” at any point.'
+    : 'Phase 1: listening and taking notes… press “End source” when the speaker stops.','busy');
   logEvent('caci-phase1-start');
   refreshChips(); refreshControls();
 }
@@ -3007,6 +3099,7 @@ async function caciEnd(){
   if (C.phase!==1) return;
   stopLiveProcessing(true);
   if (S.cap.kind==='media'){ try{ E.player.pause(); }catch(e){} stopCapture(); }
+  setStatus(E.caciStatus,'Phase 1 ended · '+fmtT(C.samples/SR16)+' recorded.','ok');
   C.phase=2;
   logEvent('caci-phase1-end',{recordedSeconds:round3(C.samples/SR16)});
   await caciPhase2();
@@ -3019,8 +3112,8 @@ async function caciEnsureAsr(eng){
   }
   if (eng==='whisper'){
     if (!wq.ready){
-      setStatus(E.caciStatus,'Loading Whisper '+S.whisperModel+' for phase 2 (first time downloads the model)…','busy');
-      await whisperInit(p=>{ if (p.progress!=null) setStatus(E.caciStatus,'Downloading Whisper '+S.whisperModel+': '+Math.round(p.progress)+'%','busy'); });
+      setStatus(E.caciStatus2,'Loading Whisper '+S.whisperModel+' for phase 2 (first time downloads the model)…','busy');
+      await whisperInit(p=>{ if (p.progress!=null) setStatus(E.caciStatus2,'Downloading Whisper '+S.whisperModel+': '+Math.round(p.progress)+'%','busy'); });
     }
     return;
   }
@@ -3041,8 +3134,8 @@ function mergeChunks(chunks, maxS){
 async function caciPhase2(){
   const C=S.caci;
   if (C.running) return;
-  if (C.samples < SR16*0.5){ setStatus(E.caciStatus,'No source audio was recorded in phase 1.','err'); return; }
-  if (!S.ready.mt){ setStatus(E.caciStatus,'Initialize the engines first.','err'); return; }
+  if (C.samples < SR16*0.5){ setStatus(E.caciStatus2,'No source audio was recorded in phase 1.','err'); return; }
+  if (!S.ready.mt){ setStatus(E.caciStatus2,'Initialize the engines first.','err'); return; }
   const eng=S.caciAsr;
   C.running=true; C.abort=false;
   for (const s of S.segments.filter(x=>x.phase===2)) if (s.row) s.row.remove();
@@ -3065,7 +3158,7 @@ async function caciPhase2(){
       const base=C.startT||0;
       for (let i=0;i<chunks.length;i++){
         if (C.abort) throw {aborted:true};
-        setStatus(E.caciStatus,'Phase 2: recognizing part '+(i+1)+' / '+chunks.length+'…','busy');
+        setStatus(E.caciStatus2,'Phase 2: recognizing part '+(i+1)+' / '+chunks.length+'…','busy');
         let res={text:'',chunks:null};
         try{ res=await asrTranscribe(pcm.slice(chunks[i].s,chunks[i].e), eng); }
         catch(e){ diag('Phase-2 ASR failed on part '+(i+1)+': '+friendly(e),'err'); if (ASR_PROVIDERS[eng] && i===0) throw e; }
@@ -3077,7 +3170,7 @@ async function caciPhase2(){
     let context='';
     for (let i=0;i<pieces.length;i++){
       if (C.abort) throw {aborted:true};
-      setStatus(E.caciStatus,'Phase 2: translating sentence '+(i+1)+' / '+pieces.length+'…','busy');
+      setStatus(E.caciStatus2,'Phase 2: translating sentence '+(i+1)+' / '+pieces.length+'…','busy');
       const p=pieces[i];
       const seg=newSegment({phase:2, status:'final', srcText:p.text, tStart:p.t0, tEnd:p.t1, tFinal:liveT()});
       try{ seg.mtText=await translateText(p.text, context); seg.tMT=liveT(); }
@@ -3086,12 +3179,12 @@ async function caciPhase2(){
       renderSeg(seg);
     }
     const secs=(performance.now()-t0)/1000;
-    setStatus(E.caciStatus,'Phase 2 done ✓ '+pieces.length+' sentences in '+secs.toFixed(1)+' s. Use the button above to compare with your phase-1 notes.','ok');
+    setStatus(E.caciStatus2,'Phase 2 done ✓ '+pieces.length+' sentences in '+secs.toFixed(1)+' s. Use the button below to compare with your phase-1 notes.','ok');
     logEvent('caci-phase2-done',{sentences:pieces.length, seconds:round3(secs)});
     if (S.display.autoscroll) E.segScroll.scrollTop=0;
   }catch(err){
-    if (err && err.aborted) setStatus(E.caciStatus,'Phase 2 stopped.');
-    else { setStatus(E.caciStatus,'Phase 2 failed: '+friendly(err),'err'); showBanner('Phase 2 problem', friendly(err),'warn'); caciSetView('notes'); }
+    if (err && err.aborted) setStatus(E.caciStatus2,'Phase 2 stopped.');
+    else { setStatus(E.caciStatus2,'Phase 2 failed: '+friendly(err),'err'); showBanner('Phase 2 problem', friendly(err),'warn'); caciSetView('notes'); }
   }
   C.running=false;
   refreshChips(); refreshControls();
@@ -3101,6 +3194,7 @@ function caciReset(silent){
   if (S.processing && C.phase===1) stopLiveProcessing(true);
   C.abort=true; C.phase=0; C.chunks=[]; C.samples=0; C.view='final';
   clearOutput(); E.segEmpty.innerHTML=emptyText();
+  E.caciStatus2.textContent='';
   caciSetView('final');
   if (!silent){ setStatus(E.caciStatus, caciMedia() ? 'Ready for a new passage. Press “Start phase 1” to play on from the current position.' : 'Ready for a new passage. Capture is still on; press “Start phase 1”.'); logEvent('caci-new-passage'); }
 }
@@ -3297,6 +3391,158 @@ E.castClear.onclick=()=>{ castClearImage(); E.castText.value=''; clearOutput(); 
 E.castImg.onclick=()=>E.sourceArea.classList.toggle('cast-big');
 
 /* =====================================================================
+   STEPS, FLOATING GUIDE, TIPS, THEME
+   One description of each mode's steps drives the numbered headers, the
+   automatic folding and the floating guide, so they can never disagree.
+   ===================================================================== */
+const PREFS={ get:k=>{ try{ return localStorage.getItem(k); }catch(e){ return null; } }, set:(k,v)=>{ try{ localStorage.setItem(k,v); }catch(e){} } };
+const G={ on:PREFS.get('cai_guide')!=='off', key:'', hidden:false, timer:null, target:null, stepId:null };
+
+// Each step: el (panel), done, busy, state (header text), target + title + text (guide)
+function stepList(){
+  const ready=S.ready.asr&&S.ready.mt, C=S.caci, live=S.mode==='live' && !caciMedia();
+  const prep={ el:E.grpEngines, done:ready, busy:S.initializing, state: S.initializing?'加载中…':ready?'已就绪':'',
+    target:E.initEngines, title:'确认语言，然后加载引擎',
+    text: S.task==='cast' ? '确认源语和目标语，点“加载引擎”。默认的免费引擎不需要 key。'
+      : '点“加载引擎”。默认引擎免费、不需要 key；第一次要下载约 200 MB 的模型，以后直接用缓存。有术语表的话，也可以先在下方“可选”里上传。' };
+  if (S.initializing){ prep.title='正在加载引擎'; prep.text='请稍等，进度显示在按钮下面。加载期间可以先准备第 2 步。'; }
+  if (S.task==='cast'){
+    const hasText=!!E.castText.value.trim(), needOcr=!!S.cast.img && !hasText;
+    prep.optional=hasText || !!S.cast.img;                 // “Translate” loads the MT engine itself
+    return [ prep,
+      { el:E.grpCast, keep:true, done:hasText, busy:S.cast.busy && !hasText, state:S.cast.busy && !hasText?'识别中…':hasText?'已有原文':'', target:needOcr?E.castOcrBtn:E.castText,
+        title:needOcr?'识别图片里的文字':'放入原文', text:needOcr?'点“识别文字”。识别结果会填进上面的文本框，可以先改正再翻译。':'把文字粘贴到文本框；纸质材料可以拍照、拖入或粘贴图片。' },
+      { el:E.grpCast2, keep:true, done:hasText && !S.cast.busy && S.segments.length>0, busy:S.cast.busy && hasText, state:S.cast.busy && hasText?'翻译中…':S.segments.length?'已完成':'', target:E.castGo,
+        title:'逐句翻译', text:'检查一下原文，然后点“逐句翻译”。右侧会逐句对照显示原文和参考译文。' } ];
+  }
+  const source = live
+    ? { el:E.grpSource, keep:true, done:S.cap.active, state:S.cap.paused?'已暂停':S.cap.active?'采集中':'', target:S.cap.active?E.resumeCap:E.startCap,
+        title:'选择声音来源，开始采集', text:'现场讲话选 Microphone；电脑里播放的声音选 Computer audio 或 Browser tab，并在弹窗里勾选分享音频。然后点“开始采集”。要处理现成的文件，切换到“文件 Playback”。' }
+    : { el:E.grpSource, done:S.media.loaded, state:S.media.loaded?'文件已载入':'', target:E.dropZone,
+        title:'选择视频或音频文件', text:'把文件拖进来，或点击选择。' };
+  if (S.task==='caci'){
+    const p1=C.phase===1 && S.processing, ph2=S.segments.some(x=>x.phase===2);
+    return [ prep, source,
+      { el:E.grpCaci, done:C.phase===2, busy:p1, live:p1, state:p1?'进行中':C.phase===2?'已结束':'', target:p1?E.caciEnd:E.caciStart,
+        title:p1?(live?'讲者讲完后点这里':'播完会自动进入第二阶段'):'开始第一阶段',
+        text:p1?(live?'右侧的实时文字就是笔记。讲完后点“讲完了，进入第二阶段”。':'右侧的实时文字就是笔记。想提前结束，也可以点“讲完了，进入第二阶段”。')
+               :(live?'准备好听的时候点这个按钮，右侧会出现实时文字，当作笔记。':'点这个按钮，文件开始播放，右侧同步出现实时文字，当作笔记。') },
+      { el:E.grpCaci2, keep:true, done:C.phase===2 && !C.running && ph2, busy:C.running, state:C.running?'处理中…':C.phase===2 && ph2?'已完成':'', target:C.running?null:E.caciRerun,
+        title:'第二阶段还没有结果', text:'看一下上面的提示，处理后点“Re-run phase 2”，或点“下一段”重新开始。' } ];
+  }
+  const run = S.mode==='live' ? S.processing : S.media.processing, fin=S.mode==='playback' && S.media.processed;
+  return [ prep, source,
+    { el:E.grpProc, keep:true, done:fin, busy:run, live:run, state:run?'进行中':fin?'已完成':'', target:run?(S.mode==='live'?E.stopProc:null):E.startProc,
+      title:run?'结束时点停止':'开始识别与翻译', text:run?'文字和译文会实时出现在右侧。':S.mode==='live'?'点这个按钮，讲者一边说，右侧一边出现文字和译文。':'点这个按钮，处理后按播放，文字会跟着播放进度出现。' } ];
+}
+const stepDone=new Map();             // panel -> last known "done", to fold only at the moment it changes
+let stepCtx='', stepAt=null;
+function refreshSteps(){
+  const steps=stepList();
+  const cur=steps.find(s=>!s.done && !s.optional) || null;
+  const ctx=S.task+'|'+S.mode+'|'+S.caci.src;
+  const switched=ctx!==stepCtx; stepCtx=ctx;
+  for (const s of steps){
+    const isNow=s===cur;
+    s.el.classList.toggle('now',isNow); s.el.classList.toggle('done',!!s.done);
+    if (isNow) s.el.setAttribute('aria-current','step'); else s.el.removeAttribute('aria-current');
+    s.el.querySelector('.num').textContent= s.done?'✓':String(steps.indexOf(s)+1);
+    s.el.querySelector('.state').textContent= s.state || (isNow?'现在做这步':'');
+    // Only the step to do now is unfolded, so the whole sequence fits on one screen. Folding happens
+    // when a step changes, never in between, so what the user opens or closes by hand stays that way.
+    // Finished steps fold too, except those marked keep: their buttons or text are still in use.
+    if (switched) s.el.open = isNow || (!!s.done && !!s.keep);
+    else if (!!stepDone.get(s.el)!==!!s.done && !s.keep) s.el.open=!s.done && isNow;
+    stepDone.set(s.el,!!s.done);
+  }
+  const at=cur?cur.el:steps[steps.length-1].el;
+  if (at!==stepAt){ stepAt=at; at.open=true; at.scrollIntoView({block:'nearest'}); }
+  const optText=el=>{ const o=el.selectedOptions[0]; return o ? o.textContent.replace(/（.*?）/g,'').replace(/^免 key · /,'').split(/\s*—\s*| \(/)[0].trim() : ''; };
+  E.advSummary.textContent='更换引擎 Change engines · '+(S.task==='cast'?optText(E.ocrEngine):optText(E.asrEngine))+' + '+optText(E.mtEngine);
+  updateGuide(steps,cur);
+}
+function updateGuide(steps,cur){
+  E.guideBtn.setAttribute('aria-pressed',String(G.on));
+  const key=cur ? S.task+S.mode+S.caci.src+steps.indexOf(cur)+cur.title : '';
+  if (G.target) G.target.classList.remove('guideTarget');
+  G.target = G.on && cur ? cur.target : null;
+  if (G.target && !cur.busy || G.target && cur.live) G.target.classList.add('guideTarget');
+  if (key!==G.key){
+    G.key=key; G.hidden=false; clearTimeout(G.timer);
+    if (G.target){
+      // While text is streaming the bubble must not stay on top of it.
+      if (cur.live) G.timer=setTimeout(()=>{ G.hidden=true; placeGuide(); },7000);
+    }
+  }
+  if (G.target){
+    E.guide.querySelector('.gStep').textContent='第 '+(steps.indexOf(cur)+1)+' 步，共 '+steps.length+' 步';
+    E.guide.querySelector('.gTitle').textContent=cur.title;
+    E.guide.querySelector('.gText').textContent=cur.text;
+  }
+  placeGuide();
+}
+function placeGuide(){
+  const g=E.guide, t=G.target;
+  const show=t && !G.hidden && !E.app.classList.contains('side-collapsed') && !document.fullscreenElement && !E.modalBack.classList.contains('on');
+  g.classList.toggle('on',!!show);
+  if (!show) return;
+  let r=t.getBoundingClientRect();
+  if (!r.height) r=t.closest('details.step').querySelector('summary').getBoundingClientRect();   // panel folded by hand
+  const sb=E.sidebar.getBoundingClientRect(), w=g.offsetWidth, h=g.offsetHeight;
+  if (r.bottom<0 || r.top>innerHeight){ g.classList.remove('on'); return; }                       // scrolled out of sight
+  const beside=sb.right+12+w<=innerWidth;
+  g.classList.toggle('below',!beside);
+  if (beside){
+    const mid=r.top+Math.min(r.height/2,30), top=clamp(mid-26,8,Math.max(8,innerHeight-h-8));
+    g.style.left=(sb.right+12)+'px'; g.style.top=top+'px';
+    g.style.setProperty('--arrow',clamp(mid-top-6,8,h-20)+'px');
+  } else {
+    g.style.left=Math.max(8,Math.min(r.left,innerWidth-w-8))+'px'; g.style.top=(r.bottom+12)+'px';
+  }
+}
+function setGuide(on){
+  G.on=on; G.key=''; PREFS.set('cai_guide',on?'on':'off');
+  logEvent('guide',{on}); refreshSteps();
+}
+E.guideBtn.onclick=()=>setGuide(!G.on || (G.hidden && !!G.target));   // also brings back a bubble that was put away
+E.guideClose.onclick=()=>{ G.hidden=true; placeGuide(); };
+E.guideOff.onclick=()=>setGuide(false);
+E.sidebar.addEventListener('scroll',placeGuide,{passive:true});
+addEventListener('resize',placeGuide);
+document.addEventListener('fullscreenchange',placeGuide);
+new MutationObserver(placeGuide).observe(E.modalBack,{attributes:true,attributeFilter:['class']});
+new MutationObserver(placeGuide).observe(E.app,{attributes:true,attributeFilter:['class']});
+const guideRO=new ResizeObserver(placeGuide); $$('#sidebar details.group').forEach(d=>guideRO.observe(d));
+$$('#sidebar details').forEach(d=>d.addEventListener('toggle',placeGuide));
+E.castText.addEventListener('input',refreshSteps);
+
+/* Hover tips: long explanations stay out of the panel until asked for (hover, keyboard focus or tap). */
+let tipFor=null;
+function showTip(b){
+  const src=document.getElementById(b.dataset.tip); if (!src) return;
+  tipFor=b; E.tipBox.innerHTML=src.innerHTML; E.tipBox.classList.add('on');
+  const r=b.getBoundingClientRect(), w=E.tipBox.offsetWidth, h=E.tipBox.offsetHeight;
+  E.tipBox.style.left=clamp(r.right+8,8,Math.max(8,innerWidth-w-8))+'px';
+  E.tipBox.style.top=(r.right+8+w>innerWidth ? Math.min(r.bottom+8,innerHeight-h-8) : clamp(r.top-8,8,Math.max(8,innerHeight-h-8)))+'px';
+}
+function hideTip(){ tipFor=null; E.tipBox.classList.remove('on'); }
+$$('.tip').forEach(b=>{
+  b.setAttribute('aria-describedby','tipBox');
+  b.addEventListener('mouseenter',()=>showTip(b)); b.addEventListener('mouseleave',hideTip);
+  b.addEventListener('focus',()=>showTip(b)); b.addEventListener('blur',hideTip);
+  b.addEventListener('click',e=>{ e.preventDefault(); showTip(b); });
+});
+E.sidebar.addEventListener('scroll',hideTip,{passive:true});
+document.addEventListener('keydown',e=>{ if (e.key==='Escape') hideTip(); });
+
+function applyTheme(t){
+  if (t==='dark') document.documentElement.dataset.theme='dark'; else delete document.documentElement.dataset.theme;
+  E.themeBtn.textContent= t==='dark'?'浅色':'深色';
+}
+E.themeBtn.onclick=()=>{ const t=document.documentElement.dataset.theme==='dark'?'light':'dark'; PREFS.set('cai_theme',t); applyTheme(t); logEvent('theme',{value:t}); };
+applyTheme(document.documentElement.dataset.theme);
+
+/* =====================================================================
    MAIN LOOP + BOOT
    ===================================================================== */
 let warnedUnprocessed=false;
@@ -3305,7 +3551,7 @@ function maybeWarnUnprocessed(){
   warnedUnprocessed=true;
   showBanner('No ASR/MT yet — the file has not been processed',
     (S.ready.asr&&S.ready.mt ? '' : 'Press “Initialize engines” in the sidebar, then ')+
-    'press “Start ASR + MT processing”. Text appears segment by segment while processing runs, synchronized to the video/audio timeline — you can keep playing meanwhile.','warn');
+    'press “Start ASR + MT”. Text appears segment by segment while processing runs, synchronized to the video/audio timeline — you can keep playing meanwhile.','warn');
 }
 let lastBeat=0, syncErrLogged=false;
 function mainLoop(){
