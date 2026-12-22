@@ -4,28 +4,48 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>CAI Workspace — Computer-Assisted Interpreting Tool</title>
+<script>
+// Light is the default; the choice is remembered in this browser.
+try{ if (localStorage.getItem('cai_theme')==='dark') document.documentElement.dataset.theme='dark'; }catch(e){}
+</script>
 <style>
 :root{
-  --bg:#0e1320; --bg2:#121a2b; --panel:#151d2f; --panel2:#1a2438; --edge:#26324c; --edge2:#31405f;
-  --text:#e9eef7; --dim:#93a0b8; --faint:#5c6a85;
-  --accent:#4da3ff; --accent2:#2f7fe0; --ok:#3ddc97; --warn:#ffb454; --err:#ff6d6d;
-  --numbg:rgba(77,163,255,.20); --numline:#4da3ff; --termbg:rgba(255,194,71,.20); --termline:#ffc247;
+  color-scheme:light;
+  --bg:#eef1f6; --bg2:#f8f9fc; --panel:#ffffff; --panel2:#f1f4f9; --hover:#e4eaf4; --edge:#d9dfe9; --edge2:#c0c9d8;
+  --text:#1b2433; --dim:#4a566b; --faint:#5e6a7f;
+  --accent:#1f66c1; --accent2:#2468c0; --accent2h:#1b57a5; --ok:#10754a; --warn:#925400; --err:#b8292f;
+  --accent-rgb:31,102,193; --ok-rgb:16,117,74; --warn-rgb:178,106,0; --err-rgb:184,41,47; --violet-rgb:98,70,200;
+  --numbg:rgba(31,102,193,.14); --numline:#1f66c1; --numtxt:#174f97;
+  --termbg:rgba(224,158,20,.22); --termline:#c98a00; --termtxt:#714900;
+  --caci:#7a4f00; --cast:#5236ad; --errtxt:#8f1f25; --warntxt:#6e4000; --errsoft:#fbeaec; --errline:#dba7ad;
+  --overlay:rgba(255,255,255,.9); --imgbg:#e3e8f0; --backdrop:rgba(27,36,51,.42); --shadow:0 10px 32px rgba(27,36,51,.2); --wave:#b4c0d3;
   --radius:10px; --sidebar-w:308px; --font-panel:17px;
+}
+:root[data-theme=dark]{
+  color-scheme:dark;
+  --bg:#0e1320; --bg2:#121a2b; --panel:#151d2f; --panel2:#1a2438; --hover:#223052; --edge:#26324c; --edge2:#31405f;
+  --text:#e9eef7; --dim:#a3afc5; --faint:#8491aa;
+  --accent:#4da3ff; --accent2:#2768bd; --accent2h:#3377cf; --ok:#3ddc97; --warn:#ffb454; --err:#ff6d6d;
+  --accent-rgb:77,163,255; --ok-rgb:61,220,151; --warn-rgb:255,180,84; --err-rgb:255,109,109; --violet-rgb:124,92,255;
+  --numbg:rgba(77,163,255,.20); --numline:#4da3ff; --numtxt:#bcd9ff;
+  --termbg:rgba(255,194,71,.20); --termline:#ffc247; --termtxt:#ffe1a8;
+  --caci:#ffd27a; --cast:#b9a6ff; --errtxt:#ffb3b3; --warntxt:#ffd9a3; --errsoft:#42222e; --errline:#5b3140;
+  --overlay:rgba(10,14,24,.85); --imgbg:#0b0f18; --backdrop:var(--backdrop); --shadow:0 10px 32px rgba(0,0,0,.5); --wave:#2c3a58;
 }
 *{box-sizing:border-box; margin:0; padding:0}
 html,body{height:100%}
 body{background:var(--bg); color:var(--text); font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue","PingFang SC","Microsoft YaHei",sans-serif; font-size:14px; overflow:hidden}
 button{font:inherit; color:inherit; cursor:pointer; border:1px solid var(--edge2); background:var(--panel2); border-radius:8px; padding:6px 10px; transition:background .15s,border-color .15s}
-button:hover:not(:disabled){background:#223052; border-color:#3d5080}
+button:hover:not(:disabled){background:var(--hover); border-color:var(--accent)}
 button:disabled{opacity:.38; cursor:not-allowed}
-button.primary{background:var(--accent2); border-color:var(--accent2); font-weight:600}
-button.primary:hover:not(:disabled){background:#3a8ae8}
-button.danger{border-color:#5b3140}
-button.danger:hover:not(:disabled){background:#42222e; border-color:#7a3a4e}
-select,input[type=text],input[type=number]{font:inherit; color:var(--text); background:var(--bg2); border:1px solid var(--edge2); border-radius:8px; padding:6px 8px; width:100%}
+button.primary{color:#fff; background:var(--accent2); border-color:var(--accent2); font-weight:600}
+button.primary:hover:not(:disabled){background:var(--accent2h)}
+button.danger{border-color:var(--errline)}
+button.danger:hover:not(:disabled){background:var(--errsoft); border-color:var(--err)}
+select,input[type=text],input[type=password],input[type=number]{font:inherit; color:var(--text); background:var(--bg2); border:1px solid var(--edge2); border-radius:8px; padding:6px 8px; width:100%}
 select:focus,input:focus{outline:1px solid var(--accent)}
 input[type=range]{width:100%; accent-color:var(--accent)}
-label.fld{display:block; color:var(--dim); font-size:12px; margin:8px 0 3px}
+label.fld,div.fld{display:block; color:var(--dim); font-size:12px; margin:8px 0 3px}
 .hint{color:var(--faint); font-size:11.5px; line-height:1.45; margin-top:5px}
 .row{display:flex; gap:6px; align-items:center}
 .row>*{flex:1}
@@ -41,19 +61,18 @@ label.fld{display:block; color:var(--dim); font-size:12px; margin:8px 0 3px}
 #sidebar::-webkit-scrollbar{width:8px}
 #sidebar::-webkit-scrollbar-thumb{background:var(--edge2); border-radius:4px}
 #brand{display:flex; align-items:center; gap:8px; margin-bottom:12px}
-#brand .logo{width:30px; height:30px; border-radius:8px; background:linear-gradient(135deg,var(--accent),#7c5cff); display:flex; align-items:center; justify-content:center; font-weight:700; font-size:13px}
+#brand .logo{width:30px; height:30px; border-radius:8px; background:linear-gradient(135deg,var(--accent),#7c5cff); display:flex; align-items:center; justify-content:center; font-weight:700; font-size:13px; color:#fff}
 #brand h1{font-size:15px; font-weight:650}
 #brand .sub{font-size:10.5px; color:var(--faint)}
 
 .modeSwitch{display:grid; grid-template-columns:1fr 1fr; background:var(--bg); border:1px solid var(--edge2); border-radius:10px; padding:3px; gap:3px; margin-bottom:10px}
 .modeSwitch button{border:none; background:transparent; padding:8px 4px; border-radius:7px; color:var(--dim); font-weight:600}
 .modeSwitch button.active{background:var(--accent2); color:#fff}
-#modeExplain,#taskExplain{font-size:11.5px; color:var(--faint); line-height:1.45; margin-bottom:10px; padding:0 2px}
 .modeSwitch.three{grid-template-columns:1fr 1fr 1fr}
 .modeSwitch.three button{font-size:12px; line-height:1.25}
 textarea{font:inherit; color:var(--text); background:var(--bg2); border:1px solid var(--edge2); border-radius:8px; padding:7px 8px; width:100%; resize:vertical; line-height:1.5}
 textarea:focus{outline:1px solid var(--accent)}
-#castImg{width:100%; height:100%; display:none; background:#0b0f18; object-fit:contain; cursor:zoom-in}
+#castImg{width:100%; height:100%; display:none; background:var(--imgbg); object-fit:contain; cursor:zoom-in}
 #sourceArea.cast-big{height:min(70vh,680px)}
 #sourceArea.cast-big #castImg{cursor:zoom-out}
 .segRow.para{border-top:2px solid var(--edge2)}
@@ -74,7 +93,7 @@ summary .ico{width:16px; text-align:center; color:var(--accent); font-size:12px}
 .statusLine.ok{color:var(--ok)} .statusLine.err{color:var(--err)} .statusLine.busy{color:var(--warn)}
 
 .dropZone{border:1.5px dashed var(--edge2); border-radius:10px; padding:16px 10px; text-align:center; color:var(--dim); font-size:12px; cursor:pointer; transition:border-color .15s,background .15s; margin-top:6px}
-.dropZone:hover,.dropZone.drag{border-color:var(--accent); background:rgba(77,163,255,.06)}
+.dropZone:hover,.dropZone.drag{border-color:var(--accent); background:rgba(var(--accent-rgb),.06)}
 .dropZone .big{font-size:20px; display:block; margin-bottom:4px}
 .fileTag{display:flex; align-items:center; gap:8px; background:var(--bg); border:1px solid var(--edge2); border-radius:8px; padding:7px 10px; margin-top:8px; font-size:12px}
 .fileTag .nm{flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--text)}
@@ -99,26 +118,26 @@ summary .ico{width:16px; text-align:center; color:var(--accent); font-size:12px}
 #stage{display:flex; flex-direction:column; height:100vh; min-width:0; background:var(--bg)}
 #stage:fullscreen{background:var(--bg)}
 
-#topbar{display:flex; align-items:center; gap:10px; padding:8px 14px; border-bottom:1px solid var(--edge); background:var(--bg2); flex:0 0 auto; min-height:44px}
+#topbar{display:flex; flex-wrap:wrap; align-items:center; gap:10px; padding:8px 14px; border-bottom:1px solid var(--edge); background:var(--bg2); flex:0 0 auto; min-height:44px}
 #sideToggle{flex:0 0 auto; padding:5px 9px; font-size:13px}
 #modeBadge{flex:0 0 auto; font-size:11px; font-weight:700; letter-spacing:.06em; padding:4px 10px; border-radius:20px; text-transform:uppercase}
-#modeBadge.live{background:rgba(61,220,151,.15); color:var(--ok); border:1px solid rgba(61,220,151,.4)}
-#modeBadge.playback{background:rgba(77,163,255,.14); color:var(--accent); border:1px solid rgba(77,163,255,.4)}
-#modeBadge.caci{background:rgba(255,194,71,.13); color:#ffd27a; border:1px solid rgba(255,194,71,.4)}
-#modeBadge.cast{background:rgba(124,92,255,.16); color:#b9a6ff; border:1px solid rgba(124,92,255,.45)}
+#modeBadge.live{background:rgba(var(--ok-rgb),.15); color:var(--ok); border:1px solid rgba(var(--ok-rgb),.4)}
+#modeBadge.playback{background:rgba(var(--accent-rgb),.14); color:var(--accent); border:1px solid rgba(var(--accent-rgb),.4)}
+#modeBadge.caci{background:rgba(var(--warn-rgb),.13); color:var(--caci); border:1px solid rgba(var(--warn-rgb),.4)}
+#modeBadge.cast{background:rgba(var(--violet-rgb),.16); color:var(--cast); border:1px solid rgba(var(--violet-rgb),.45)}
 #chips{display:flex; gap:6px; flex:1; flex-wrap:wrap; min-width:0}
 .chip{font-size:11px; padding:3px 9px; border-radius:20px; border:1px solid var(--edge2); color:var(--dim); background:var(--panel); white-space:nowrap; display:inline-flex; align-items:center; gap:5px}
 .chip .dot{width:7px; height:7px; border-radius:50%; background:var(--faint)}
-.chip.ok{color:var(--ok); border-color:rgba(61,220,151,.4)} .chip.ok .dot{background:var(--ok)}
-.chip.busy{color:var(--warn); border-color:rgba(255,180,84,.4)} .chip.busy .dot{background:var(--warn); animation:pulse 1s infinite}
-.chip.err{color:var(--err); border-color:rgba(255,109,109,.45)} .chip.err .dot{background:var(--err)}
-.chip.info{color:var(--accent); border-color:rgba(77,163,255,.4)} .chip.info .dot{background:var(--accent)}
+.chip.ok{color:var(--ok); border-color:rgba(var(--ok-rgb),.4)} .chip.ok .dot{background:var(--ok)}
+.chip.busy{color:var(--warn); border-color:rgba(var(--warn-rgb),.4)} .chip.busy .dot{background:var(--warn); animation:pulse 1s infinite}
+.chip.err{color:var(--err); border-color:rgba(var(--err-rgb),.45)} .chip.err .dot{background:var(--err)}
+.chip.info{color:var(--accent); border-color:rgba(var(--accent-rgb),.4)} .chip.info .dot{background:var(--accent)}
 @keyframes pulse{50%{opacity:.35}}
 #fsBtn{flex:0 0 auto; font-size:12px}
 
-#banner{display:none; margin:10px 14px 0; padding:10px 14px; border-radius:10px; background:rgba(255,109,109,.1); border:1px solid rgba(255,109,109,.4); color:#ffb3b3; font-size:13px; line-height:1.5; align-items:flex-start; gap:10px}
+#banner{display:none; margin:10px 14px 0; padding:10px 14px; border-radius:10px; background:rgba(var(--err-rgb),.1); border:1px solid rgba(var(--err-rgb),.4); color:var(--errtxt); font-size:13px; line-height:1.5; align-items:flex-start; gap:10px}
 #banner.on{display:flex}
-#banner.warn{background:rgba(255,180,84,.08); border-color:rgba(255,180,84,.4); color:#ffd9a3}
+#banner.warn{background:rgba(var(--warn-rgb),.08); border-color:rgba(var(--warn-rgb),.4); color:var(--warntxt)}
 #banner .bx{flex:0 0 auto; border:none; background:transparent; color:inherit; font-size:15px; padding:0 2px}
 #banner b{display:block; margin-bottom:2px}
 
@@ -143,20 +162,20 @@ summary .ico{width:16px; text-align:center; color:var(--accent); font-size:12px}
 #lvlWrap{width:130px; height:8px; background:var(--bg); border:1px solid var(--edge2); border-radius:4px; overflow:hidden; flex:0 0 auto}
 #lvlBar{height:100%; width:0%; background:linear-gradient(90deg,var(--ok),var(--warn)); transition:width .08s}
 #inputDot{width:9px; height:9px; border-radius:50%; background:var(--faint); flex:0 0 auto}
-#inputDot.on{background:var(--ok); box-shadow:0 0 8px rgba(61,220,151,.7)}
+#inputDot.on{background:var(--ok); box-shadow:0 0 8px rgba(var(--ok-rgb),.7)}
 #scopeCanvas,#waveCanvas{width:100%; flex:1; min-height:0; border-radius:6px; background:var(--bg); display:none}
 #scopeCanvas.on,#waveCanvas.on{display:block}
 #waveCanvas{cursor:pointer}
 #srcPlaceholder{position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:6px; color:var(--faint); font-size:13px; pointer-events:none}
 #srcPlaceholder .big{font-size:26px}
 #srcPlaceholder.off{display:none}
-#capBadge{position:absolute; top:8px; left:10px; z-index:5; display:none; font-size:11px; padding:3px 9px; border-radius:14px; background:rgba(10,14,24,.78); border:1px solid var(--edge2)}
+#capBadge{position:absolute; top:8px; left:10px; z-index:5; display:none; font-size:11px; padding:3px 9px; border-radius:14px; background:var(--overlay); border:1px solid var(--edge2)}
 #capBadge.on{display:inline-flex; gap:5px; align-items:center}
 #capBadge.good{color:var(--ok)} #capBadge.bad{color:var(--err)}
-#fsMini{position:absolute; top:8px; right:10px; z-index:5; font-size:11px; padding:3px 9px; background:rgba(10,14,24,.78)}
+#fsMini{position:absolute; top:8px; right:10px; z-index:5; font-size:11px; padding:3px 9px; background:var(--overlay)}
 #mediaCtl{position:absolute; bottom:8px; right:10px; z-index:5; display:none; gap:5px}
 #mediaCtl.on{display:flex}
-#mediaCtl button{font-size:11px; padding:3px 9px; background:rgba(10,14,24,.85)}
+#mediaCtl button{font-size:11px; padding:3px 9px; background:var(--overlay)}
 
 /* ---------- Support strip ---------- */
 #supportStrip{flex:0 1 auto; margin:8px 14px 0; border:1px solid var(--edge); border-radius:var(--radius); background:var(--panel); padding:8px 12px; display:flex; align-items:flex-start; gap:10px; min-height:44px; max-height:26vh}
@@ -167,8 +186,8 @@ summary .ico{width:16px; text-align:center; color:var(--accent); font-size:12px}
 #supportChips::-webkit-scrollbar-thumb{background:var(--edge2); border-radius:3px}
 #supportChips .empty{color:var(--faint); font-size:12px}
 .sChip{flex:0 0 auto; font-size:calc(var(--font-panel) * .8); padding:4px 10px; border-radius:8px; cursor:pointer; border:1px solid; white-space:nowrap}
-.sChip.num{background:var(--numbg); border-color:rgba(77,163,255,.45); color:#bcd9ff}
-.sChip.term{background:var(--termbg); border-color:rgba(255,194,71,.45); color:#ffe1a8}
+.sChip.num{background:var(--numbg); border-color:rgba(var(--accent-rgb),.45); color:var(--numtxt)}
+.sChip.term{background:var(--termbg); border-color:rgba(var(--warn-rgb),.45); color:var(--termtxt)}
 .sChip:hover{filter:brightness(1.25)}
 
 /* ---------- Text panels ---------- */
@@ -183,12 +202,12 @@ summary .ico{width:16px; text-align:center; color:var(--accent); font-size:12px}
 .segtext .draft{opacity:.62}
 #segScroll::-webkit-scrollbar-thumb{background:var(--edge2); border-radius:4px}
 #segEmpty{color:var(--faint); text-align:center; padding:40px 20px; font-size:13px; line-height:1.7}
-.segRow{display:grid; grid-template-columns:1fr 1fr; border-bottom:1px solid rgba(38,50,76,.5)}
+.segRow{display:grid; grid-template-columns:1fr 1fr; border-bottom:1px solid var(--edge)}
 .segRow.future{display:none}
 .segRow .cell{padding:9px 14px 10px; line-height:1.65; min-width:0; overflow-wrap:break-word}
 .segRow .cell.src{border-right:1px solid var(--edge2)}
-.segRow .stamp{display:block; font-size:10px; color:var(--faint); font-family:ui-monospace,Menlo,Consolas,monospace; margin-bottom:2px; user-select:none}
-.segRow.recent{background:rgba(77,163,255,.055)}
+.segRow .stamp{display:block; min-height:1.65em; font-size:10px; color:var(--faint); font-family:ui-monospace,Menlo,Consolas,monospace; margin-bottom:2px; user-select:none}
+.segRow.recent{background:rgba(var(--accent-rgb),.055)}
 .segRow.partial .segtext{color:var(--dim); font-style:italic}
 .segRow.partial .stamp::after{content:" · partial"; color:var(--warn)}
 .segtext .tok{transition:opacity .2s}
@@ -205,7 +224,7 @@ summary .ico{width:16px; text-align:center; color:var(--accent); font-size:12px}
 #segScroll.mode-numterm .segtext .tok{opacity:.10}
 #segScroll.mode-numterm .segtext mark{opacity:1}
 #segScroll.mode-num .segtext .tok.hid,#segScroll.mode-term .segtext .tok.hid,#segScroll.mode-numterm .segtext .tok.hid{opacity:0}
-#resumeScroll{position:absolute; bottom:14px; left:50%; transform:translateX(-50%); z-index:6; display:none; font-size:12px; padding:5px 14px; border-radius:16px; background:var(--accent2); border-color:var(--accent2); font-weight:600; box-shadow:0 4px 14px rgba(0,0,0,.4)}
+#resumeScroll{color:#fff; position:absolute; bottom:14px; left:50%; transform:translateX(-50%); z-index:6; display:none; font-size:12px; padding:5px 14px; border-radius:16px; background:var(--accent2); border-color:var(--accent2); font-weight:600; box-shadow:0 4px 14px rgba(0,0,0,.4)}
 #resumeScroll.on{display:block}
 
 /* ---------- Fullscreen layout: sidebar + toolbar hidden, source on top,
@@ -217,21 +236,80 @@ summary .ico{width:16px; text-align:center; color:var(--accent); font-size:12px}
 #stage:fullscreen #fsMini{font-size:12px; padding:5px 12px}
 
 /* ---------- Modal ---------- */
-#modalBack{position:fixed; inset:0; background:rgba(5,8,15,.7); z-index:50; display:none; align-items:center; justify-content:center; padding:20px}
+#modalBack{position:fixed; inset:0; background:var(--backdrop); z-index:50; display:none; align-items:center; justify-content:center; padding:20px}
 #modalBack.on{display:flex}
-#modal{background:var(--bg2); border:1px solid var(--edge2); border-radius:14px; max-width:680px; width:100%; max-height:84vh; display:flex; flex-direction:column; box-shadow:0 20px 60px rgba(0,0,0,.5)}
+#modal{background:var(--bg2); border:1px solid var(--edge2); border-radius:14px; max-width:680px; width:100%; max-height:84vh; display:flex; flex-direction:column; box-shadow:var(--shadow)}
 #modal header{display:flex; align-items:center; padding:14px 20px; border-bottom:1px solid var(--edge); font-weight:700; font-size:15px}
 #modal header button{margin-left:auto; border:none; background:transparent; font-size:18px; color:var(--dim); padding:0 4px}
 #modal .mBody{padding:16px 20px 22px; overflow-y:auto; font-size:13px; line-height:1.65; color:var(--dim)}
 #modal .mBody h3{color:var(--text); font-size:13.5px; margin:16px 0 6px}
 #modal .mBody h3:first-child{margin-top:0}
-#modal .mBody code{background:var(--bg); border:1px solid var(--edge); padding:1px 6px; border-radius:5px; font-size:12px; color:#bcd9ff}
+#modal .mBody code{background:var(--bg); border:1px solid var(--edge); padding:1px 6px; border-radius:5px; font-size:12px; color:var(--numtxt)}
 #modal .mBody ul{margin:4px 0 8px 18px}
 #modal .mBody li{margin:3px 0}
 #modal .mBody table{border-collapse:collapse; margin:6px 0; width:100%; font-size:12px}
 #modal .mBody td,#modal .mBody th{border:1px solid var(--edge2); padding:5px 9px; text-align:left}
 #modal .mBody th{color:var(--text); background:var(--panel)}
 .kbd{border:1px solid var(--edge2); border-bottom-width:2px; border-radius:5px; padding:0 6px; font-size:11px; background:var(--bg)}
+
+/* ---------- Steps: numbered in the order they are done ---------- */
+#brand .tools{margin-left:auto; display:flex; gap:5px}
+#brand .tools button{padding:4px 8px; font-size:12px; white-space:nowrap}
+#brand .tools button[aria-pressed=true]{color:var(--accent); border-color:var(--accent)}
+.secLabel{display:flex; align-items:center; gap:6px; font-size:12px; font-weight:600; color:var(--dim); margin:0 2px 5px}
+.secLabel.opt{margin:16px 2px 6px}
+.tipSrc{display:none}
+.tip{flex:0 0 auto; width:17px; height:17px; padding:0; border-radius:50%; font-size:11px; font-weight:700; line-height:1; color:var(--dim); background:transparent; border:1px solid var(--edge2); display:inline-flex; align-items:center; justify-content:center; vertical-align:middle}
+.tip:hover,.tip:focus-visible{color:var(--accent); border-color:var(--accent)}
+.langRow{display:grid; grid-template-columns:1fr 34px 1fr; gap:6px; align-items:end}
+.langRow label.fld{margin-top:4px}
+.langRow button{padding:6px 0}
+details.step>summary .num{flex:0 0 auto; width:21px; height:21px; border-radius:50%; border:1.5px solid var(--edge2); color:var(--dim); font-size:12px; font-weight:700; display:inline-flex; align-items:center; justify-content:center}
+details.step>summary .state{margin-left:auto; font-size:11px; font-weight:500; color:var(--dim); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:118px}
+details.step>summary .state+.chev{margin-left:0}
+details.step.now{border-color:var(--accent)}
+details.step.now>summary .num{background:var(--accent2); border-color:var(--accent2); color:#fff}
+details.step.now>summary .state{color:var(--accent); font-weight:600}
+details.step.done>summary .num{background:rgba(var(--ok-rgb),.14); border-color:var(--ok); color:var(--ok)}
+details.step.done>summary .state{color:var(--ok)}
+details.sub{margin-top:10px; border-top:1px solid var(--edge); padding-top:8px}
+details.sub>summary{cursor:pointer; font-size:12px; color:var(--dim); line-height:1.5}
+details.sub>summary:hover{color:var(--accent)}
+#srcInner .modeSwitch{margin:4px 0 6px}
+#srcInner .modeSwitch button{padding:6px 4px; font-size:12.5px}
+:focus-visible{outline:2px solid var(--accent); outline-offset:1px}
+.guideTarget{outline:2px solid var(--accent)!important; outline-offset:3px}
+
+[hidden]{display:none!important}
+.statusLine{min-height:0}
+.statusLine:empty{display:none}
+.linkBtn{border:none; background:transparent; color:var(--dim); font-size:12px; padding:4px 2px; text-decoration:underline; text-underline-offset:2px}
+.linkBtn:hover:not(:disabled){background:transparent; color:var(--accent)}
+.conn{border-top:none; margin-top:4px; padding-top:0}
+/* Shown only when they add something: the mode badge while the panel is hidden, the source bar once
+   there is a source, the exit button in fullscreen (the top bar already has the normal one). */
+#app:not(.side-collapsed) #modeBadge{display:none}
+#stage:not(:fullscreen) #sourceArea.compact, #stage:not(:fullscreen) #fsMini{display:none}
+
+#uiLang{flex:0 0 auto; margin:0; padding:2px; border-radius:8px}
+#uiLang button{padding:3px 9px; font-size:12px; border-radius:6px; font-weight:500}
+#themeBtn{flex:0 0 auto; font-size:12px}
+
+/* ---------- Floating guide + hover tips: fixed layer, never part of the layout ---------- */
+#guide,#tipBox{position:fixed; z-index:40; display:none; background:var(--panel); color:var(--text); border:1px solid var(--accent); border-radius:10px; box-shadow:var(--shadow); font-size:13px; line-height:1.6}
+#guide{width:290px; padding:11px 14px 10px}
+#guide.on,#tipBox.on{display:block}
+#guide .gStep{font-size:11.5px; font-weight:600; color:var(--accent)}
+#guide .gTitle{font-weight:650; font-size:14px; margin:1px 22px 3px 0}
+#guide .gText{color:var(--dim)}
+#guide .gClose{position:absolute; top:6px; right:8px; border:none; background:transparent; color:var(--dim); padding:2px 5px}
+#guide .gOff{margin-top:7px; border:none; background:transparent; color:var(--dim); font-size:12px; padding:0; text-decoration:underline}
+#guide::before{content:""; position:absolute; left:-7px; top:var(--arrow,18px); width:12px; height:12px; background:var(--panel); border-left:1px solid var(--accent); border-bottom:1px solid var(--accent); transform:rotate(45deg)}
+#guide.below::before{left:24px; top:-7px; transform:rotate(135deg)}
+#tipBox{z-index:60; max-width:320px; padding:9px 12px; border-color:var(--edge2); font-size:12.5px; color:var(--dim)}
+#tipBox b{color:var(--text)}
+#tipBox code{background:var(--bg); padding:0 4px; border-radius:4px}
+@media (prefers-reduced-motion:reduce){*{transition:none!important; animation:none!important}}
 </style>
 </head>
 <body>
@@ -241,227 +319,245 @@ summary .ico{width:16px; text-align:center; color:var(--accent); font-size:12px}
 <aside id="sidebar">
   <div id="brand">
     <div class="logo">CAI</div>
-    <div><h1>CAI Workspace</h1><div class="sub">Computer-Assisted Interpreting</div></div>
-  </div>
-
-  <div class="modeSwitch three" id="taskSwitch">
-    <button id="taskCaciBtn" class="active" title="CACI — computer-assisted consecutive interpreting">CI 交传</button>
-    <button id="taskCastBtn" title="CAST — computer-assisted sight translation">ST 视译</button>
-    <button id="taskCasiBtn" title="CASI — computer-assisted simultaneous interpreting">SI 同传</button>
-  </div>
-  <div id="taskExplain"></div>
-  <div id="liveModeWrap">
-  <div class="modeSwitch">
-    <button id="modeLiveBtn" class="active">● Live</button>
-    <button id="modePlaybackBtn">▶ Playback</button>
-  </div>
-  <div id="modeExplain">Live mode processes a real-time audio stream (microphone, input device, tab/screen audio) with the system's actual ASR/MT delay.</div>
-  </div>
-
-  <!-- Languages -->
-  <details class="group" open id="grpLang">
-    <summary><span class="ico">🌐</span>Languages<span class="chev">▶</span></summary>
-    <div class="body">
-      <label class="fld" for="srcLang">Source language — the language being spoken / played</label>
-      <select id="srcLang"></select>
-      <label class="fld" for="tgtLang">Target language — the language support text is translated into</label>
-      <select id="tgtLang"></select>
-      <div class="btnGrid"><button id="swapLang" class="wide">⇄ Swap direction</button></div>
-      <div class="hint" id="langHint"></div>
+    <div><h1>CAI Workspace</h1></div>
+    <div class="tools">
+      <button id="guideBtn" aria-pressed="true" title="打开或关闭操作引导">引导</button>
     </div>
-  </details>
+  </div>
 
-  <!-- Engines -->
-  <details class="group" open id="grpEngines">
-    <summary><span class="ico">①</span>ASR &amp; MT engines — initialize first<span class="chev">▶</span></summary>
+  <div class="secLabel">先选模式 <button type="button" class="tip" data-tip="taskExplain" aria-label="模式说明">?</button></div>
+  <div class="modeSwitch three" id="taskSwitch">
+    <button id="taskCaciBtn" class="active" title="计算机辅助交替传译（CACI）">交传</button>
+    <button id="taskCastBtn" title="计算机辅助视译（CAST）">视译</button>
+    <button id="taskCasiBtn" title="计算机辅助同声传译（CASI）">同传</button>
+  </div>
+  <div id="taskExplain" class="tipSrc"></div>
+  <!-- Step 1: languages + engines -->
+  <details class="group step" open id="grpEngines">
+    <summary><span class="num">1</span>语言与引擎<span class="state"></span><span class="chev">▶</span></summary>
     <div class="body">
-      <div id="asrBlock">
-      <label class="fld" for="asrEngine" id="asrLabel">ASR engine (speech recognition)</label>
-      <select id="asrEngine">
-        <option value="sherpa-stream">【中英混合】浏览器内流式识别 Zipformer — 免 key，推荐</option>
-        <option value="sherpa-stream-yue">【中粤英混合】浏览器内流式识别 Paraformer — 免 key</option>
-        <option value="sf-asr">【自动识别语种】硅基流动 SenseVoice — 需 key，中文强</option>
-        <option value="webspeech">【单语·只认源语】浏览器 Web Speech — 免 key，仅麦克风</option>
-        <option value="whisper">【单语·只认源语】Whisper 浏览器内 — 免 key，较慢</option>
-        <option value="groq-asr">【单语·只认源语】Groq Whisper — 需 key，有免费额度</option>
-        <option value="openai-asr">【单语·只认源语】OpenAI Whisper API — 需 key</option>
-        <option value="custom-asr">【单语·只认源语】自定义 OpenAI 兼容 ASR — 需 key</option>
-      </select>
-      <div id="asrKeyRow" style="display:none">
-        <label class="fld">API key — <span id="asrKeyName"></span></label>
-        <input type="password" id="asrKey" placeholder="Paste API key" autocomplete="off">
-        <label class="fld">Model</label>
-        <input type="text" id="asrModel" autocomplete="off">
-        <label class="fld">Base URL (OpenAI-compatible)</label>
-        <input type="text" id="asrBase" placeholder="https://host/v1" autocomplete="off">
+      <div class="langRow">
+        <div><label class="fld" for="srcLang">源语</label><select id="srcLang"></select></div>
+        <button id="swapLang" title="交换方向" aria-label="交换方向">⇄</button>
+        <div><label class="fld" for="tgtLang">目标语</label><select id="tgtLang"></select></div>
       </div>
-      <div class="hint" id="asrLangHint"></div>
-      <div id="whisperModelRow">
-        <label class="fld" for="whisperModel">Whisper model (first use downloads it, then cached)</label>
-        <select id="whisperModel">
-          <option value="tiny">tiny — fastest, lower accuracy (~50 MB)</option>
-          <option value="base" selected>base — balanced (~80 MB)</option>
-          <option value="small">small — most accurate, slower (~250 MB)</option>
-        </select>
+      <div class="btnGrid"><button id="initEngines" class="primary wide">加载引擎</button></div>
+      <div class="statusLine" id="initStatus"></div>
+      <details class="sub" id="advEngines">
+        <summary>更换引擎</summary>
+      <div id="asrBlock">
+      <div class="fld"><label for="asrEngine" id="asrLabel">语音识别</label> <button type="button" class="tip" data-tip="asrLangHint" aria-label="语音识别说明">?</button></div>
+      <select id="asrEngine">
+        <optgroup label="免费，不需要 key">
+          <option value="sherpa-stream">Zipformer · 中英混合（推荐）</option>
+          <option value="sherpa-stream-yue">Paraformer · 中粤英混合</option>
+          <option value="webspeech">Web Speech · 单语，仅麦克风</option>
+          <option value="whisper">Whisper · 单语，较慢</option>
+        </optgroup>
+        <optgroup label="需要 API key">
+          <option value="sf-asr">SenseVoice · 自动识别语种</option>
+          <option value="groq-asr">Groq Whisper · 单语</option>
+          <option value="openai-asr">OpenAI Whisper · 单语</option>
+          <option value="custom-asr">自定义接口 · 单语</option>
+        </optgroup>
+      </select>
+      <div class="tipSrc" id="asrLangHint"></div>
+      <div id="asrKeyRow" style="display:none">
+        <label class="fld" for="asrKey">API key <button type="button" class="tip" data-tip="keyHint" aria-label="API key 说明">?</button></label>
+        <input type="password" id="asrKey" placeholder="粘贴 API key" autocomplete="off">
+        <details class="sub conn" id="asrConn"><summary>模型与接口地址</summary>
+          <label class="fld" for="asrModel">模型</label>
+          <input type="text" id="asrModel" autocomplete="off">
+          <label class="fld" for="asrBase">接口地址</label>
+          <input type="text" id="asrBase" placeholder="https://host/v1" autocomplete="off">
+        </details>
       </div>
       <div id="caciAsrRow" style="display:none">
-        <label class="fld" for="caciAsrEngine">Phase 2 ASR — final transcript (best quality, latency ignored)</label>
+        <div class="fld"><label for="caciAsrEngine">第二阶段识别</label> <button type="button" class="tip" data-tip="caciLangHint" aria-label="第二阶段识别说明">?</button></div>
         <select id="caciAsrEngine">
-          <option value="sherpa-offline">【中英混合】同一浏览器内模型，按整句重新识别 — 免 key，快</option>
-          <option value="sf-asr">【自动识别语种】硅基流动 SenseVoice — 需 key，中文强</option>
-          <option value="whisper">【单语·只认源语】Whisper 浏览器内（模型见下）— 免 key，CPU 上慢</option>
-          <option value="groq-asr">【单语·只认源语】Groq Whisper large-v3 — 需 key，有免费额度</option>
-          <option value="openai-asr">【单语·只认源语】OpenAI Whisper API — 需 key</option>
-          <option value="custom-asr">【单语·只认源语】自定义 OpenAI 兼容 ASR — 需 key</option>
-          <option value="same">沿用第一阶段文字（不重新识别）— 立即完成</option>
+          <optgroup label="免费，不需要 key">
+            <option value="sherpa-offline">整句重识别 · 中英混合（推荐）</option>
+            <option value="whisper">Whisper · 单语，较慢</option>
+            <option value="same">不重新识别，沿用笔记</option>
+          </optgroup>
+          <optgroup label="需要 API key">
+            <option value="sf-asr">SenseVoice · 自动识别语种</option>
+            <option value="groq-asr">Groq Whisper · 单语</option>
+            <option value="openai-asr">OpenAI Whisper · 单语</option>
+            <option value="custom-asr">自定义接口 · 单语</option>
+          </optgroup>
         </select>
-        <div class="hint" id="caciLangHint"></div>
+        <div class="tipSrc" id="caciLangHint"></div>
         <div id="caciKeyRow" style="display:none">
-          <label class="fld">API key — <span id="caciKeyName"></span></label>
-          <input type="password" id="caciKey" placeholder="Paste API key" autocomplete="off">
-          <label class="fld">Model</label>
+        <label class="fld" for="caciKey">API key <button type="button" class="tip" data-tip="keyHint" aria-label="API key 说明">?</button></label>
+        <input type="password" id="caciKey" placeholder="粘贴 API key" autocomplete="off">
+        <details class="sub conn" id="caciConn"><summary>模型与接口地址</summary>
+          <label class="fld" for="caciModel">模型</label>
           <input type="text" id="caciModel" autocomplete="off">
-          <label class="fld">Base URL (OpenAI-compatible)</label>
+          <label class="fld" for="caciBase">接口地址</label>
           <input type="text" id="caciBase" placeholder="https://host/v1" autocomplete="off">
-        </div>
+        </details>
+      </div>
+      </div>
+      <div id="whisperModelRow">
+        <label class="fld" for="whisperModel">Whisper 模型</label>
+        <select id="whisperModel">
+          <option value="tiny">tiny · 最快（约 50 MB）</option>
+          <option value="base" selected>base · 均衡（约 80 MB）</option>
+          <option value="small">small · 最准，较慢（约 250 MB）</option>
+        </select>
       </div>
       </div>
       <div id="ocrRow" style="display:none">
-        <label class="fld" for="ocrEngine">OCR engine (image → text)</label>
+        <label class="fld" for="ocrEngine">图片识别</label>
         <select id="ocrEngine">
-          <option value="tesseract">免 key · Tesseract.js (in-browser OCR) — free, recommended for clean print</option>
-          <option value="glm-vision">智谱 GLM-4.6V-Flash — FREE model (one-time free API key), handles photos well</option>
-          <option value="qwen-ocr">通义 Qwen-VL-OCR — API key</option>
-          <option value="openai-vision">OpenAI GPT vision — API key</option>
-          <option value="custom-ocr">Custom OpenAI-compatible vision model — API key</option>
+          <optgroup label="免费，不需要 key">
+            <option value="tesseract">Tesseract · 适合清晰印刷体（推荐）</option>
+          </optgroup>
+          <optgroup label="需要 API key">
+            <option value="glm-vision">智谱 GLM-4.6V-Flash · 免费模型，适合照片</option>
+            <option value="qwen-ocr">通义 Qwen-VL-OCR</option>
+            <option value="openai-vision">OpenAI GPT vision</option>
+            <option value="custom-ocr">自定义接口</option>
+          </optgroup>
         </select>
         <div id="ocrKeyRow" style="display:none">
-          <label class="fld">API key — <span id="ocrKeyName"></span></label>
-          <input type="password" id="ocrKey" placeholder="Paste API key" autocomplete="off">
-          <label class="fld">Model</label>
+        <label class="fld" for="ocrKey">API key <button type="button" class="tip" data-tip="keyHint" aria-label="API key 说明">?</button></label>
+        <input type="password" id="ocrKey" placeholder="粘贴 API key" autocomplete="off">
+        <details class="sub conn" id="ocrConn"><summary>模型与接口地址</summary>
+          <label class="fld" for="ocrModel">模型</label>
           <input type="text" id="ocrModel" autocomplete="off">
-          <label class="fld">Base URL (OpenAI-compatible)</label>
+          <label class="fld" for="ocrBase">接口地址</label>
           <input type="text" id="ocrBase" placeholder="https://host/v1" autocomplete="off">
-        </div>
+        </details>
       </div>
-      <label class="fld" for="mtEngine" id="mtLabel">MT engine (machine translation)</label>
+      </div>
+      <label class="fld" for="mtEngine">翻译</label>
       <select id="mtEngine">
-        <option value="chrome-mt">免 key · Chrome/Edge 内置翻译（本机运行）— free, recommended</option>
-        <option value="google">Google Translate (free)</option>
-        <option value="mymemory">MyMemory (free)</option>
-        <option value="hunyuan-lite">腾讯混元 Lite — FREE model (one-time free API key)</option>
-        <option value="hunyuan">腾讯混元 Tencent Hunyuan — API key</option>
-        <option value="deepseek">DeepSeek — API key</option>
-        <option value="qwen">通义千问 Qwen — API key</option>
-        <option value="glm">智谱 GLM — API key</option>
-        <option value="openai">OpenAI GPT — API key</option>
-        <option value="custom-mt">Custom OpenAI-compatible — API key</option>
+        <optgroup label="免费，不需要 key">
+          <option value="chrome-mt">Chrome / Edge 内置翻译（推荐）</option>
+          <option value="google">Google 翻译</option>
+          <option value="mymemory">MyMemory</option>
+        </optgroup>
+        <optgroup label="需要 API key">
+          <option value="hunyuan-lite">腾讯混元 Lite · 免费模型</option>
+          <option value="hunyuan">腾讯混元</option>
+          <option value="deepseek">DeepSeek</option>
+          <option value="qwen">通义千问 Qwen</option>
+          <option value="glm">智谱 GLM</option>
+          <option value="openai">OpenAI GPT</option>
+          <option value="custom-mt">自定义接口</option>
+        </optgroup>
       </select>
       <div id="mtKeyRow" style="display:none">
-        <label class="fld">API key — <span id="mtKeyName"></span></label>
-        <input type="password" id="mtKey" placeholder="Paste API key" autocomplete="off">
-        <label class="fld">Model</label>
-        <input type="text" id="mtModel" autocomplete="off">
-        <label class="fld">Base URL (OpenAI-compatible)</label>
-        <input type="text" id="mtBase" placeholder="https://host/v1" autocomplete="off">
-        <div class="hint">LLM-based MT: your terminology list is injected into the translation prompt as hard constraints.</div>
+        <label class="fld" for="mtKey">API key <button type="button" class="tip" data-tip="keyHint" aria-label="API key 说明">?</button></label>
+        <input type="password" id="mtKey" placeholder="粘贴 API key" autocomplete="off">
+        <details class="sub conn" id="mtConn"><summary>模型与接口地址</summary>
+          <label class="fld" for="mtModel">模型</label>
+          <input type="text" id="mtModel" autocomplete="off">
+          <label class="fld" for="mtBase">接口地址</label>
+          <input type="text" id="mtBase" placeholder="https://host/v1" autocomplete="off">
+        </details>
       </div>
-      <div class="hint">API keys are saved only in this browser (never in exported files) and sent only to the selected provider.</div>
-      <div class="btnGrid"><button id="initEngines" class="primary wide">Initialize engines</button></div>
-      <div class="statusLine" id="initStatus">Engines not initialized.</div>
+      <div class="tipSrc" id="keyHint">只保存在本浏览器，不会写入导出文件，只发给所选服务商。</div>
+      </details>
     </div>
   </details>
 
-  <!-- Terminology -->
-  <details class="group" id="grpTerms">
-    <summary><span class="ico">📚</span>Terminology (optional)<span class="chev">▶</span></summary>
-    <div class="body">
-      <div class="dropZone" id="termDrop"><span class="big">📄</span>Upload bilingual term list<br>TXT, XLS or XLSX</div>
-      <input type="file" id="termFile" accept=".txt,.csv,.tsv,.xls,.xlsx" style="display:none">
-      <div id="termTag" class="fileTag" style="display:none"><span>📚</span><span class="nm"></span><button class="x" id="clearTerms" title="Clear terminology">✕</button></div>
-      <div class="statusLine" id="termStatus">No terminology loaded.</div>
-      <div class="btnGrid"><button id="sampleTerms" class="wide">⬇ Download sample file</button></div>
-      <div class="hint"><b>Format:</b> one term pair per line/row — source term, then target term, separated by a Tab, comma, or in two spreadsheet columns. Example: <code>carbon neutrality&nbsp;→&nbsp;碳中和</code></div>
-    </div>
-  </details>
-
-  <!-- Live input source -->
-  <details class="group" open id="grpLive">
-    <summary><span class="ico">②</span>Input source (live) — start capture<span class="chev">▶</span></summary>
-    <div class="body">
-      <label class="fld" for="liveSource">Live input source</label>
-      <select id="liveSource"></select>
+  <!-- Step 2: source -->
+  <details class="group step" open id="grpSource">
+    <summary><span class="num">2</span>声音来源<span class="state"></span><span class="chev">▶</span></summary>
+    <div class="body" id="srcInner">
+  <div id="liveModeWrap">
+  <div class="modeSwitch" role="group">
+    <button id="modeLiveBtn" class="active" title="麦克风、电脑或标签页里正在播放的声音">● 实时</button>
+    <button id="modePlaybackBtn" title="在本页播放一个视频或音频文件">▶ 文件</button>
+  </div>
+  </div>
+      <div id="grpLive">
+      <label class="fld" for="liveSource">声音从哪里来</label>
+      <div class="row"><select id="liveSource"></select><button id="refreshDevs" class="fix" title="重新查找设备" aria-label="重新查找设备">↻</button></div>
+      <div class="hint" id="sourceNeed"></div>
       <div class="btnGrid">
-        <button id="refreshDevs">↻ Refresh devices</button>
-        <button id="captureGuideBtn">? Capture guide</button>
-        <button id="startCap" class="primary">Start capture</button>
-        <button id="pauseCap">Pause</button>
-        <button id="resumeCap">Resume</button>
-        <button id="stopCap" class="danger">Stop capture</button>
-        <button id="clearLive" class="wide danger">Clear live session</button>
+        <button id="startCap" class="primary wide">开始采集</button>
+        <button id="pauseCap">暂停</button>
+        <button id="resumeCap" class="primary">继续</button>
+        <button id="stopCap" class="danger">停止采集</button>
       </div>
-      <div class="statusLine" id="capStatus">No capture running.</div>
-      <div class="hint">To transcribe sound playing on this computer, choose <b>Computer audio</b> — in the share dialog pick “Entire screen” and tick <b>“Also share system audio”</b> (Windows/ChromeOS). On macOS Chrome cannot capture system audio: use <b>Browser tab</b> capture for tab sound, or a virtual audio device (BlackHole) — see the capture guide.</div>
+      <div class="statusLine" id="capStatus"></div>
+      </div>
+      <div id="grpMedia" style="display:none">
+      <div class="dropZone" id="dropZone"><span class="big">⬆</span>拖入视频 / 音频，或点击选择<br>MP4、WebM、MP3、WAV、M4A 等</div>
+      <input type="file" id="mediaFile" accept="video/*,audio/*,.mkv,.avi,.flac,.ogg,.m4a" style="display:none">
+      <div id="mediaTag" class="fileTag" style="display:none"><span>🎞</span><span class="nm"></span><button class="x" id="clearMedia" title="移除文件">✕</button></div>
+      <div class="statusLine" id="mediaStatus"></div>
+      </div>
     </div>
   </details>
 
-  <!-- Playback media -->
-  <details class="group" id="grpMedia">
-    <summary><span class="ico">②</span>Media file (playback) — upload<span class="chev">▶</span></summary>
-    <div class="body">
-      <div class="dropZone" id="dropZone"><span class="big">⬆</span>Drop a video/audio file here<br>or click to browse</div>
-      <input type="file" id="mediaFile" accept="video/*,audio/*,.mkv,.avi,.flac,.ogg,.m4a" style="display:none">
-      <div id="mediaTag" class="fileTag" style="display:none"><span>🎞</span><span class="nm"></span><button class="x" id="clearMedia" title="Clear media">✕</button></div>
-      <div class="statusLine" id="mediaStatus"></div>
-      <div class="hint">Video: MP4, WebM, MOV (browser-decodable). Audio: MP3, WAV, M4A, AAC, FLAC, OGG. AVI/MKV usually cannot be decoded by browsers — convert to MP4 first.</div>
-    </div>
-  </details>
 
   <!-- Processing -->
-  <details class="group" open id="grpCaci" style="display:none">
-    <summary><span class="ico">③</span>Consecutive (CACI) — two phases<span class="chev">▶</span></summary>
+  <details class="group step" open id="grpCaci" style="display:none">
+    <summary><span class="num">3</span>第一阶段：听和笔记<span class="state"></span><span class="chev">▶</span></summary>
     <div class="body">
-      <div class="hint">Phase 1: choose Live (capture) or Playback (a video/audio file played here) above, then press “Start phase 1”. The live transcript is your notes; the source audio is kept only in this tab’s memory. Phase 2: press “End source → phase 2”. The whole passage is recognized and translated again with the phase-2 engines for the best result.</div>
-      <div class="row" style="justify-content:space-between; margin-top:8px"><span style="font-size:12px; color:var(--dim)">Show MT during phase 1</span>
-        <label class="switch"><input type="checkbox" id="caciMt1" checked><span class="tr"></span></label></div>
       <div class="btnGrid">
-        <button id="caciStart" class="primary wide">● Start phase 1 (listen + notes)</button>
-        <button id="caciEnd" class="primary wide">■ End source → phase 2 (final ASR + MT)</button>
-        <button id="caciRerun">↻ Re-run phase 2</button>
-        <button id="caciNew" class="danger">New passage</button>
-        <button id="caciView" class="wide">Show phase-1 notes</button>
+        <button id="caciStart" class="primary wide">● 开始第一阶段</button>
+        <button id="caciEnd" class="primary wide">■ 讲完了</button>
       </div>
-      <div class="statusLine" id="caciStatus">Phase 1 not started.</div>
+      <div class="toggleRow"><span>笔记旁显示译文</span>
+        <label class="switch"><input type="checkbox" id="caciMt1" checked><span class="tr"></span></label></div>
+      <div class="statusLine" id="caciStatus"></div>
     </div>
   </details>
 
-  <details class="group" open id="grpCast" style="display:none">
-    <summary><span class="ico">②</span>Sight translation (CAST) — source text<span class="chev">▶</span></summary>
+  <details class="group step" open id="grpCaci2" style="display:none">
+    <summary><span class="num">4</span>第二阶段：定稿<span class="state"></span><span class="chev">▶</span></summary>
     <div class="body">
-      <textarea id="castText" rows="8" placeholder="Paste or type the source text here, or load an image below and run OCR (you can correct the OCR text here before translating)."></textarea>
-      <div class="dropZone" id="castDrop"><span class="big">🖼</span>Drop or paste (Ctrl+V) an image, or click to choose<br>photo, screenshot or scanned page</div>
+      <div class="statusLine" id="caciStatus2"></div>
+      <div class="btnGrid">
+        <button id="caciView" class="wide"></button>
+        <button id="caciRerun">↻ 重做</button>
+        <button id="caciNew">下一段</button>
+      </div>
+    </div>
+  </details>
+
+  <details class="group step" open id="grpCast" style="display:none">
+    <summary><span class="num">2</span>原文<span class="state"></span><span class="chev">▶</span></summary>
+    <div class="body">
+      <textarea id="castText" rows="7" placeholder="粘贴原文"></textarea>
+      <div class="dropZone" id="castDrop">拖入、粘贴或点击选择图片</div>
       <input type="file" id="castFile" accept="image/*" style="display:none">
       <input type="file" id="castCam" accept="image/*" capture="environment" style="display:none">
-      <div id="castImgTag" class="fileTag" style="display:none"><span>🖼</span><span class="nm"></span><button class="x" id="castClearImg" title="Remove image">✕</button></div>
+      <div id="castImgTag" class="fileTag" style="display:none"><span>🖼</span><span class="nm"></span><button class="x" id="castClearImg" title="移除图片">✕</button></div>
       <div class="btnGrid">
-        <button id="castCamBtn">📷 Take photo</button>
-        <button id="castOcrBtn">Run OCR → text</button>
-        <button id="castGo" class="primary wide">Translate sentence by sentence</button>
-        <button id="castClear" class="wide danger">Clear text, image and output</button>
+        <button id="castCamBtn">📷 拍照</button>
+        <button id="castOcrBtn" class="primary wide">识别文字</button>
       </div>
-      <div class="statusLine" id="castStatus">Paste text or load an image.</div>
+      <div class="statusLine" id="castStatus1"></div>
     </div>
   </details>
 
-  <details class="group" open id="grpProc">
-    <summary><span class="ico">③</span>Processing — start ASR + MT<span class="chev">▶</span></summary>
+  <details class="group step" open id="grpCast2" style="display:none">
+    <summary><span class="num">3</span>逐句翻译<span class="state"></span><span class="chev">▶</span></summary>
     <div class="body">
       <div class="btnGrid">
-        <button id="startProc" class="primary wide">Start ASR + MT processing</button>
-        <button id="stopProc" class="danger">Stop processing</button>
-        <button id="restartProc">Restart / Reprocess</button>
+        <button id="castGo" class="primary wide">逐句翻译</button>
+        <button id="castClear" class="wide">清空，换一篇</button>
       </div>
-      <div class="statusLine" id="procStatus">Not processing.</div>
+      <div class="statusLine" id="castStatus"></div>
+    </div>
+  </details>
+
+  <details class="group step" open id="grpProc">
+    <summary><span class="num">3</span>开始识别与翻译<span class="state"></span><span class="chev">▶</span></summary>
+    <div class="body">
+      <div class="btnGrid">
+        <button id="startProc" class="primary wide">开始识别与翻译</button>
+        <button id="stopProc" class="danger wide">停止</button>
+        <button id="restartProc" class="wide">重新处理</button>
+      </div>
+      <div class="statusLine" id="procStatus"></div>
       <div class="progressWrap" id="procProgWrap">
         <div class="progressBar"><div id="procProgBar"></div></div>
         <div class="progressTxt" id="procProgTxt"></div>
@@ -469,71 +565,88 @@ summary .ico{width:16px; text-align:center; color:var(--accent); font-size:12px}
     </div>
   </details>
 
+  <div class="secLabel opt">可选</div>
+
+  <!-- Terminology -->
+  <details class="group" id="grpTerms">
+    <summary><span class="ico">📚</span>术语表<span class="chev">▶</span></summary>
+    <div class="body">
+      <div class="dropZone" id="termDrop">上传双语术语表<br>TXT、XLS、XLSX</div>
+      <input type="file" id="termFile" accept=".txt,.csv,.tsv,.xls,.xlsx" style="display:none">
+      <div id="termTag" class="fileTag" style="display:none"><span>📚</span><span class="nm"></span><button class="x" id="clearTerms" title="移除术语表">✕</button></div>
+      <div class="statusLine" id="termStatus"></div>
+      <div><button id="sampleTerms" class="linkBtn">下载示例文件</button> <button type="button" class="tip" data-tip="termHint" aria-label="术语表格式">?</button></div>
+      <div class="tipSrc" id="termHint">每行一对：源语术语，然后是目标语术语，用 Tab 或逗号隔开；Excel 用两列。<br>例：<code>carbon neutrality → 碳中和</code></div>
+    </div>
+  </details>
+
   <!-- Display -->
   <details class="group" id="grpDisplay">
-    <summary><span class="ico">🖥</span>Display<span class="chev">▶</span></summary>
+    <summary><span class="ico">🖥</span>显示<span class="chev">▶</span></summary>
     <div class="body">
-      <label class="fld" for="dispMode">Display mode</label>
+      <label class="fld" for="dispMode">显示内容</label>
       <select id="dispMode">
-        <option value="both">ASR + MT</option>
-        <option value="asr">ASR only</option>
-        <option value="mt">MT only</option>
-        <option value="num">Numbers only</option>
-        <option value="term">Terminology only</option>
-        <option value="numterm">Numbers + terminology only</option>
+        <option value="both">原文 + 译文</option>
+        <option value="asr">只看原文</option>
+        <option value="mt">只看译文</option>
+        <option value="num">只看数字</option>
+        <option value="term">只看术语</option>
+        <option value="numterm">只看数字和术语</option>
       </select>
-      <label class="fld" for="incrMode">Incremental display</label>
+      <div id="incrRow">
+      <label class="fld" for="incrMode">文字出现方式</label>
       <select id="incrMode">
-        <option value="word" selected>By word — streams like live ASR</option>
-        <option value="phrase">By phrase</option>
-        <option value="sentence">Full sentence — appears when finalized</option>
+        <option value="word" selected>逐词</option>
+        <option value="phrase">逐短语</option>
+        <option value="sentence">整句</option>
       </select>
-      <div class="toggleRow"><span>Number / terminology highlights</span>
-        <label class="switch"><input type="checkbox" id="hlToggle" checked><span class="tr"></span></label></div>
-      <div class="toggleRow"><span>Auto-scroll</span>
-        <label class="switch"><input type="checkbox" id="autoScrollToggle" checked><span class="tr"></span></label></div>
-      <label class="fld">Font size: <span id="fontVal">17</span> px</label>
+      </div>
+      <label class="fld" for="fontSize">字号 <span id="fontVal">17</span></label>
       <input type="range" id="fontSize" min="13" max="30" value="17">
-      <label class="fld" for="delaySlider">Subtitle delay (playback only): <span id="delayVal">0.0</span> s</label>
+      <div id="delayRow">
+      <div class="fld"><label for="delaySlider">字幕延迟 <span id="delayVal">0.0</span> 秒</label> <button type="button" class="tip" data-tip="delayHint" aria-label="字幕延迟说明">?</button></div>
       <input type="range" id="delaySlider" min="0" max="10" step="0.5" value="0">
-      <div class="hint" id="delayHint">Fixed offset that shifts all ASR/MT display times later, to simulate live ASR/MT latency. Unavailable in live mode — live delay is the real processing delay.</div>
+      <div class="tipSrc" id="delayHint">让文字比声音晚固定的几秒出现，模拟同传时的滞后。</div>
+      </div>
+      <div class="toggleRow"><span>标出数字和术语</span>
+        <label class="switch"><input type="checkbox" id="hlToggle" checked><span class="tr"></span></label></div>
+      <div class="toggleRow"><span>自动滚动</span>
+        <label class="switch"><input type="checkbox" id="autoScrollToggle" checked><span class="tr"></span></label></div>
     </div>
   </details>
 
   <!-- Session -->
   <details class="group" id="grpSession">
-    <summary><span class="ico">💾</span>Session &amp; export<span class="chev">▶</span></summary>
+    <summary><span class="ico">💾</span>导出与清空<span class="chev">▶</span></summary>
     <div class="body">
       <div class="btnGrid">
-        <button id="clearOutput">Clear output</button>
-        <button id="newSession">New session</button>
-        <button id="exportJson" class="wide">⬇ Export session log (JSON)</button>
-        <button id="exportCsv" class="wide">⬇ Export segments (CSV)</button>
+        <button id="exportCsv">导出表格 CSV</button>
+        <button id="exportJson">导出记录 JSON</button>
+        <button id="clearOutput">清空文字</button>
+        <button id="newSession">新会话</button>
       </div>
       <div class="statusLine" id="sessionStatus"></div>
     </div>
   </details>
 
-  <!-- Diagnostics -->
-  <details class="group" id="grpDiag">
-    <summary><span class="ico">🩺</span>Diagnostics<span class="chev">▶</span></summary>
-    <div class="body">
+  <div style="display:flex; gap:14px; margin:6px 2px 0"><button id="helpBtn" class="linkBtn">帮助</button><button id="diagBtn" class="linkBtn">运行日志</button></div>
+  <div id="grpDiag" hidden>
       <div id="diagLog" style="font-family:ui-monospace,Menlo,Consolas,monospace; font-size:10.5px; line-height:1.5; max-height:220px; overflow-y:auto; background:var(--bg); border:1px solid var(--edge); border-radius:8px; padding:8px; color:var(--dim); word-break:break-word"></div>
-      <div class="btnGrid"><button id="copyDiag" class="wide">Copy diagnostics</button></div>
-      <div class="hint">A live log of what the tool is doing. If something seems stuck, open this panel — it shows which step failed.</div>
-    </div>
-  </details>
-
-  <div class="btnGrid"><button id="helpBtn" class="wide">ℹ Help &amp; documentation</button></div>
+      <button id="copyDiag" class="linkBtn">复制日志</button>
+  </div>
 </aside>
 
 <!-- ================= MAIN STAGE ================= -->
 <main id="stage">
   <div id="topbar">
-    <button id="sideToggle" title="Collapse / expand sidebar">☰</button>
-    <span id="modeBadge" class="live">Live mode</span>
+    <button id="sideToggle" title="收起或展开左侧面板">☰</button>
+    <span id="modeBadge" class="live"></span>
     <div id="chips"></div>
-    <button id="fsBtn">⛶ Fullscreen</button>
+    <div class="modeSwitch" id="uiLang" role="group" aria-label="界面语言">
+      <button data-ui="zh" lang="zh">中文</button><button data-ui="en" lang="en">English</button>
+    </div>
+    <button id="themeBtn" title="切换浅色或深色界面">深色</button>
+    <button id="fsBtn">⛶ 全屏</button>
   </div>
 
   <div id="banner"><div style="flex:1"><b id="bannerTitle"></b><span id="bannerMsg"></span></div><button class="bx" id="bannerClose">✕</button></div>
@@ -541,46 +654,51 @@ summary .ico{width:16px; text-align:center; color:var(--accent); font-size:12px}
   <section id="sourceArea">
     <video id="player" controls playsinline controlslist="nofullscreen noremoteplayback" disablepictureinpicture></video>
     <video id="liveVideo" muted playsinline></video>
-    <img id="castImg" alt="Source image" title="Click to enlarge / shrink">
+    <img id="castImg" alt="原文图片" title="点击放大或缩小">
     <div id="audioBox">
       <div class="abTop">
         <span id="inputDot"></span>
-        <span class="srcName" id="audioSrcName">No source</span>
+        <span class="srcName" id="audioSrcName"></span>
         <div id="lvlWrap"><div id="lvlBar"></div></div>
         <span id="audioTime" style="font-family:ui-monospace,Menlo,monospace; font-size:11px"></span>
       </div>
       <canvas id="scopeCanvas"></canvas>
-      <canvas id="waveCanvas" title="Click to seek"></canvas>
+      <canvas id="waveCanvas" title="点击跳到这个位置"></canvas>
     </div>
-    <div id="srcPlaceholder"><span class="big">🎧</span><span id="placeholderTxt">Select a live input source and start capture, or switch to Playback mode to upload a file.</span></div>
+    <div id="srcPlaceholder"><span class="big">🎧</span><span id="placeholderTxt"></span></div>
     <span id="capBadge"><span class="dot"></span><span id="capBadgeTxt"></span></span>
-    <button id="fsMini" title="Fullscreen workspace">⛶</button>
+    <button id="fsMini" title="全屏">⛶</button>
     <div id="mediaCtl">
-      <button id="replayBtn" title="Replay from start">⟲ Replay</button>
+      <button id="replayBtn" title="从头播放">⟲ 重播</button>
     </div>
   </section>
 
   <section id="supportStrip">
-    <span class="ttl">Numbers &amp; Terms</span>
-    <div id="supportChips"><span class="empty">Detected numbers and terminology matches will appear here.</span></div>
+    <span class="ttl">数字与术语</span>
+    <div id="supportChips"><span class="empty"></span></div>
   </section>
 
   <section id="textPanels">
     <div id="panelHeads">
-      <div class="ph"><span class="tag">SOURCE</span><span>ASR · <span class="lg" id="srcLangLabel">English</span></span></div>
-      <div class="ph"><span class="tag">TARGET</span><span>MT · <span class="lg" id="tgtLangLabel">Chinese</span></span></div>
+      <div class="ph"><span>原文 · <span class="lg" id="srcLangLabel"></span></span></div>
+      <div class="ph"><span>译文 · <span class="lg" id="tgtLangLabel"></span></span></div>
     </div>
     <div id="segScroll" class="hl mode-both">
-      <div id="segEmpty">No output yet.<br>Initialize the engines, then start capture (live) or upload &amp; process a file (playback).</div>
+      <div id="segEmpty"></div>
     </div>
-    <button id="resumeScroll">▼ Resume auto-scroll</button>
+    <button id="resumeScroll">▼ 回到最新</button>
   </section>
 </main>
 </div>
 
+<!-- Floating layers: positioned over the page, they take no layout space -->
+<div id="guide" role="status"><button class="gClose" id="guideClose" aria-label="收起这条提示" title="收起这条提示">✕</button>
+  <div class="gStep"></div><div class="gTitle"></div><div class="gText"></div><button class="gOff" id="guideOff">关闭引导</button></div>
+<div id="tipBox" role="tooltip"></div>
+
 <!-- ================= MODAL ================= -->
 <div id="modalBack"><div id="modal">
-  <header><span id="modalTitle">Help</span><button id="modalClose">✕</button></header>
+  <header><span id="modalTitle"></span><button id="modalClose">✕</button></header>
   <div class="mBody" id="modalBody"></div>
 </div></div>
 
@@ -600,6 +718,364 @@ const esc = t => String(t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>
 const clamp = (v,a,b)=>Math.max(a,Math.min(b,v));
 const fmtT = s => { s=Math.max(0,s); const m=Math.floor(s/60), ss=Math.floor(s%60); return String(m).padStart(2,'0')+':'+String(ss).padStart(2,'0'); };
 const round3 = v => (v==null||isNaN(v)) ? null : Math.round(v*1000)/1000;
+const cssVar = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+/* ---------------- Interface language ----------------
+   Texts are written in Chinese in the code and looked up in EN for English; {0}, {1} are filled in.
+   This changes only the interface. It has nothing to do with the languages being interpreted,
+   and exported data keeps the same (English) field names and values in both. */
+let UI='zh';
+try{ UI=localStorage.getItem('cai_lang') || (/^zh/i.test(navigator.language||'') ? 'zh' : 'en'); }catch(e){}
+const tr=(k,...a)=>(UI==='en' && EN[k]!=null ? EN[k] : k).replace(/\{(\d)\}/g,(_,i)=>a[i]);
+// say(): show a text and remember how to say it again when the interface language changes.
+const SAID=new Map();
+function say(el,f){ if (typeof f==='function'){ SAID.set(el,f); el.textContent=f(); } else { SAID.delete(el); el.textContent=f; } }
+// uiErr(): an error whose message can still be shown in the other language later.
+const uiErr=(k,...a)=>Object.assign(new Error(tr(k,...a)),{ui:[k,a]});
+const EN={
+  "API key 说明": "About API keys",
+  "CAI Workspace 计算机辅助口译": "CAI Workspace — Computer-Assisted Interpreting",
+  "Chrome / Edge 内置翻译（推荐）": "Chrome/Edge built-in (default)",
+  "Google 翻译": "Google Translate",
+  "Groq Whisper · 单语": "Groq Whisper · one language",
+  "MP4、WebM、MP3、WAV、M4A 等": "MP4, WebM, MP3, WAV, M4A and more",
+  "OpenAI Whisper · 单语": "OpenAI Whisper · one language",
+  "Paraformer · 中粤英混合": "Paraformer · Mandarin, Cantonese, English",
+  "SenseVoice · 自动识别语种": "SenseVoice · detects language",
+  "Tesseract · 适合清晰印刷体（推荐）": "Tesseract · print (default)",
+  "Web Speech · 单语，仅麦克风": "Web Speech · one language, mic only",
+  "Web Speech 不能处理文件。请重新加载引擎。": "Web Speech cannot process files. Load the engines again.",
+  "Web Speech 只能听麦克风": "Web Speech hears only the microphone",
+  "Web Speech 需要联网。请检查网络，或换一个识别引擎。": "Web Speech needs a connection. Check your network or choose another speech engine.",
+  "Whisper · 单语，较慢": "Whisper · one language, slower",
+  "Whisper 模型": "Whisper model",
+  "Zipformer · 中英混合（推荐）": "Zipformer · ZH + EN (default)",
+  "base · 均衡（约 80 MB）": "base · balanced (about 80 MB)",
+  "small · 最准，较慢（约 250 MB）": "small · most accurate, slower (about 250 MB)",
+  "tiny · 最快（约 50 MB）": "tiny · fastest (about 50 MB)",
+  "{0} 不接受这个 API key": "{0} rejected this API key",
+  "{0} 句没有翻译成功，请检查翻译引擎。": "{0} sentence(s) could not be translated. Check the translation engine.",
+  "{0} 返回错误 {1}": "{0} returned error {1}",
+  "{0}。可以换一张更清晰、更正的图片，或换一个识别引擎。": "{0}. Try a sharper, straighter image or another image-reading engine.",
+  "{0}。请检查 API key，或换一个识别引擎。": "{0}. Check the API key or choose another speech engine.",
+  "{0}。请检查网络后重试。": "{0}. Check your network and try again.",
+  "{0}。请检查网络，或换一个翻译引擎。": "{0}. Check your network or choose another translation engine.",
+  "“整句重识别”需要第一阶段使用 Zipformer 或 Paraformer，请换一个引擎": "“Whole-sentence rerun” needs Zipformer or Paraformer in phase 1; choose another engine",
+  "↻ 重做": "↻ Redo",
+  "■ 讲完了": "■ Speaker finished",
+  "▶ 文件": "▶ File",
+  "▼ 回到最新": "▼ Back to latest",
+  "● 实时": "● Live",
+  "● 开始第一阶段": "● Start phase 1",
+  "⛶ 全屏": "⛶ Full screen",
+  "⟲ 重播": "⟲ Replay",
+  "上传双语术语表": "Upload a bilingual term list",
+  "下一段": "Next passage",
+  "下载示例文件": "Download a sample file",
+  "不能采集声音": "Cannot capture sound",
+  "不重新识别，沿用笔记": "Keep the phase 1 notes",
+  "两种语言都能识别，每句按实际说的语言决定翻译方向。": "Recognizes both languages. Each sentence is translated from the language actually spoken.",
+  "中文": "Chinese",
+  "交传": "Consecutive",
+  "交传：先听一段并看实时笔记，讲完后把整段重新识别、翻译一遍，质量优先。": "Consecutive: listen to a passage with live notes; when it ends, the whole passage is recognized and translated again for quality.",
+  "交换方向": "Swap direction",
+  "从头播放": "Play from the start",
+  "例：": "Example:",
+  "停止": "Stop",
+  "停止采集": "Stop capture",
+  "先选模式": "Choose a mode",
+  "免费，不需要 key": "Free, no key needed",
+  "全屏": "Full screen",
+  "关闭引导": "Turn off guide",
+  "其他程序可能正在使用这个设备。请关闭它，或换一个来源。": "Another program may be using this device. Close it or choose another source.",
+  "其余内容会继续处理。如果反复出现，请重新加载引擎。": "Processing continues. If this keeps happening, load the engines again.",
+  "内置翻译不支持这两种语言": "The built-in translator does not support this language pair",
+  "切换浅色或深色界面": "Switch between light and dark",
+  "加载中…": "Loading…",
+  "加载失败：{0}": "Could not load: {0}",
+  "加载引擎": "Load engines",
+  "加载期间可以先准备第 2 步。": "You can prepare step 2 in the meantime.",
+  "原文": "Source text",
+  "原文 + 译文": "Source + translation",
+  "原文 ·": "Source ·",
+  "原文和参考译文会逐句显示在这里": "The source and a reference translation will appear here sentence by sentence",
+  "原文和译文会显示在这里": "The source and translation will appear here",
+  "原文图片": "Source image",
+  "只保存在本浏览器，不会写入导出文件，只发给所选服务商。": "Stored only in this browser, never written to exported files, and sent only to the provider you choose.",
+  "只看原文": "Source only",
+  "只看数字": "Numbers only",
+  "只看数字和术语": "Numbers and terms only",
+  "只看术语": "Terms only",
+  "只看译文": "Translation only",
+  "只识别源语（{0}）。说另一种语言时请交换方向。": "Recognizes only the source language ({0}). Swap direction when the other language is spoken.",
+  "可选": "Optional",
+  "右侧会出现实时文字，当作笔记。": "Live text appears on the right and serves as your notes.",
+  "同传": "Simultaneous",
+  "同传：讲者一边说，文字和译文一边出，延迟最低。": "Simultaneous: text and translation appear while the speaker talks, with the lowest delay.",
+  "图片识别": "Image reading",
+  "图片识别没有成功": "Could not read the image",
+  "图片识别组件下载失败，请检查网络": "The image-reading component could not be downloaded; check your network",
+  "图片里没有找到文字": "No text was found in the image",
+  "在弹窗里选“整个屏幕”，并打开“同时分享系统音频”。": "In the dialog choose “Entire screen” and turn on “Also share system audio”.",
+  "在弹窗里选标签页，并打开“同时分享标签页音频”。": "In the dialog choose the tab and turn on “Also share tab audio”.",
+  "在本页播放一个视频或音频文件": "Play a video or audio file on this page",
+  "声音从哪里来": "Where the sound comes from",
+  "声音来源": "Sound source",
+  "声音输入断开了": "The sound input was disconnected",
+  "处理中": "Processing",
+  "处理中…": "Processing…",
+  "处理后按播放，文字会跟着进度出现。": "Press play after processing; the text follows the playback.",
+  "处理后显示波形": "The waveform appears after processing",
+  "处理失败，请重试。": "Processing failed. Try again.",
+  "处理完成，按播放即可。": "Done. Press play.",
+  "复制日志": "Copy log",
+  "字号": "Text size",
+  "字幕延迟": "Caption delay",
+  "字幕延迟 {0} 秒": "Caption delay {0} s",
+  "字幕延迟说明": "About caption delay",
+  "它听不到电脑或标签页的声音。请换一个识别引擎，再重新加载。": "It cannot hear computer or tab audio. Choose another speech engine and load it.",
+  "实时": "Live",
+  "导出与清空": "Export and clear",
+  "导出表格 CSV": "Export CSV",
+  "导出记录 JSON": "Export JSON",
+  "已交换语言": "Languages swapped",
+  "已完成": "Done",
+  "已就绪": "Ready",
+  "已开始新会话，设置保留": "New session started; settings kept",
+  "已改用 Google 翻译": "Switched to Google Translate",
+  "已改用 Whisper": "Switched to Whisper",
+  "已暂停": "Paused",
+  "已有原文": "Text ready",
+  "已清空，设置保留": "Cleared; settings kept",
+  "已经加载了另一个识别模型，请刷新页面后再换": "Another speech model is already loaded; refresh the page to switch",
+  "已结束": "Ended",
+  "已载入 {0} 条术语": "{0} term(s) loaded",
+  "帮助": "Help",
+  "延迟较高 {0} 秒": "High delay {0} s",
+  "开始第一阶段": "Start phase 1",
+  "开始识别与翻译": "Start",
+  "开始采集": "Start capture",
+  "引导": "Guide",
+  "引擎没有加载成功": "The engines did not load",
+  "当前模式还在处理，完成后再切换。": "This mode is still processing. Switch when it finishes.",
+  "怎样采集声音": "How to capture sound",
+  "想提前结束，也可以点这里。": "You can also press this to end early.",
+  "打不开这个文件": "Cannot open this file",
+  "打不开这个文件，请用 TXT 或两列的 XLS / XLSX。": "Cannot open this file. Use TXT, or XLS / XLSX with two columns.",
+  "打不开这张图片": "Cannot open this image",
+  "打开或关闭操作引导": "Turn the step-by-step guide on or off",
+  "拖入、粘贴或点击选择图片": "Drop, paste or click to choose an image",
+  "拖入视频 / 音频，或点击选择": "Drop a video or audio file, or click to choose",
+  "接口地址": "Base URL",
+  "播完会自动进入第二阶段": "Phase 2 starts when playback ends",
+  "播放": "Play",
+  "收起或展开左侧面板": "Hide or show the left panel",
+  "收起这条提示": "Hide this hint",
+  "放入原文": "Add the source text",
+  "数字与术语": "Numbers and terms",
+  "整句": "By sentence",
+  "整句重识别 · 中英混合（推荐）": "Sentence rerun (default)",
+  "整段会重新识别和翻译一遍，质量更好。": "The whole passage is recognized and translated again for better quality.",
+  "文件": "File",
+  "文件会在本页播放。": "The file plays on this page.",
+  "文件已载入": "File loaded",
+  "文件开始播放，右侧同步出现文字，当作笔记。": "The file starts playing and text appears in sync as your notes.",
+  "文字出现方式": "How text appears",
+  "文字和译文会实时出现在右侧。": "Text and translation appear live on the right.",
+  "新会话": "New session",
+  "无法全屏": "Cannot go full screen",
+  "日志已复制": "Log copied",
+  "显示": "Display",
+  "显示内容": "Show",
+  "智谱 GLM": "Zhipu GLM",
+  "智谱 GLM-4.6V-Flash · 免费模型，适合照片": "Zhipu GLM-4.6V-Flash · free model, good for photos",
+  "暂停": "Pause",
+  "更换引擎": "Change engines",
+  "有一段没有识别出来": "One segment was not recognized",
+  "未知错误": "Unknown error",
+  "术语表": "Term list",
+  "术语表格式": "Term list format",
+  "标出数字和术语": "Highlight numbers and terms",
+  "模型": "Model",
+  "模型与接口地址": "Model and base URL",
+  "模式说明": "About the modes",
+  "正在下载翻译语言包 {0}%": "Downloading the translation pack {0}%",
+  "正在停止…": "Stopping…",
+  "正在准备翻译…": "Preparing translation…",
+  "正在加载 Whisper {0}%": "Loading Whisper {0}%",
+  "正在加载 Whisper…": "Loading Whisper…",
+  "正在加载图片识别…": "Loading image reading…",
+  "正在加载引擎": "Loading the engines",
+  "正在加载语音模型 {0}%": "Loading the speech model {0}%",
+  "正在加载语音模型…": "Loading the speech model…",
+  "正在听 {0}": "Listening {0}",
+  "正在听，文字会出现在这里…": "Listening. Text will appear here…",
+  "正在处理，文字会出现在这里…": "Processing. Text will appear here…",
+  "正在打开…": "Opening…",
+  "正在查找讲话的部分…": "Finding speech…",
+  "正在翻译 {0} / {1}": "Translating {0} / {1}",
+  "正在识别": "Recognizing",
+  "正在识别 {0} / {1}": "Recognizing {0} / {1}",
+  "正在识别文字 {0}%": "Reading text {0}%",
+  "正在识别文字…": "Reading text…",
+  "正在读取声音…": "Reading the audio…",
+  "正在连接 {0}…": "Connecting to {0}…",
+  "正在采集声音": "Capturing sound",
+  "正在重新连接": "Reconnecting",
+  "每行一对：源语术语，然后是目标语术语，用 Tab 或逗号隔开；Excel 用两列。": "One pair per line: the source term, then the target term, separated by a tab or comma. In Excel, use two columns.",
+  "没有完成：{0}": "Not finished: {0}",
+  "没有找到术语对，请检查格式：每行一对，两列。": "No term pairs found. Check the format: one pair per line, two columns.",
+  "没有找到讲话的声音": "No speech was found",
+  "没有找到这个设备": "Device not found",
+  "没有检测到声音": "No sound detected",
+  "没有识别出文字": "No text was recognized",
+  "没有识别出文字，请换更清晰的录音或另一个识别引擎": "No text was recognized; try a clearer recording or another speech engine",
+  "没有返回译文": "No translation was returned",
+  "没有采集到声音": "No sound captured",
+  "没有采集到声音，请停止后重新选择，并打开分享音频": "No sound captured. Stop, choose the source again and turn on audio sharing.",
+  "没有采集到电脑声音": "No computer audio captured",
+  "浅色": "Light",
+  "浏览器不支持这种格式，AVI 和 MKV 常见这种情况。请先转成 MP4 或 MP3。": "The browser does not support this format, which is common with AVI and MKV. Convert it to MP4 or MP3 first.",
+  "浏览器停止了共享。需要时请重新开始采集。": "The browser stopped sharing. Start capture again when you need it.",
+  "浏览器打不开这个文件，请转成 MP4 或 MP3。": "The browser cannot open this file. Convert it to MP4 or MP3.",
+  "浏览器标签页": "Browser tab",
+  "浏览器读不出这个文件的声音，请转成 MP4 或 MP3": "The browser cannot read the sound in this file; convert it to MP4 or MP3",
+  "浏览器阻止了全屏，可以按 F11。": "The browser blocked full screen. Press F11 instead.",
+  "深色": "Dark",
+  "清空文字": "Clear text",
+  "清空，换一篇": "Clear and start another",
+  "源语": "Source",
+  "源语和目标语不能相同，另一项已自动调整。": "Source and target must differ, so the other one was changed.",
+  "点击放大或缩小": "Click to enlarge or shrink",
+  "点击跳到这个位置": "Click to jump here",
+  "现在做这步": "Now",
+  "现场讲话选麦克风；电脑里正在播放的，选电脑声音或标签页。已有文件就切换到“文件”。": "Choose the microphone for a live speaker, or computer audio or a browser tab for sound playing on this computer. If you have a file, switch to “File”.",
+  "电脑声音": "Computer audio",
+  "界面语言": "Interface language",
+  "目标语": "Target",
+  "直接使用第一阶段的文字。": "Uses the phase 1 text as it is.",
+  "看一下上面的提示，处理后点“重做”，或点“下一段”重新开始。": "Check the message above, then press “Redo”, or “Next passage” to start again.",
+  "看第一阶段笔记": "Show phase 1 notes",
+  "看第二阶段定稿": "Show final version",
+  "确认语言，然后加载引擎": "Check the languages, then load the engines",
+  "秒": "s",
+  "移除图片": "Remove image",
+  "移除文件": "Remove file",
+  "移除术语表": "Remove term list",
+  "笔记旁显示译文": "Translation beside notes",
+  "第 {0} 步，共 {1} 步": "Step {0} of {1}",
+  "第一或第二阶段还在进行，结束后再切换实时和文件。": "Phase 1 or 2 is still running. Switch between live and file when it ends.",
+  "第一阶段没有录到声音。": "No sound was recorded in phase 1.",
+  "第一阶段识别": "Phase 1 speech recognition",
+  "第一阶段：听和笔记": "Phase 1: Listen",
+  "第二阶段处理中": "Phase 2 processing",
+  "第二阶段没有完成": "Phase 2 did not finish",
+  "第二阶段识别": "Phase 2 speech recognition",
+  "第二阶段识别说明": "About phase 2 recognition",
+  "第二阶段还没有结果": "Phase 2 has no result yet",
+  "第二阶段：定稿": "Phase 2: Final version",
+  "等待太久没有响应": "No response for too long",
+  "粘贴 API key": "Paste the API key",
+  "粘贴原文": "Paste the source text",
+  "粘贴文字；纸质材料可以用图片。": "Paste text, or use an image for printed material.",
+  "粘贴的图片": "Pasted image",
+  "结束时点停止": "Press Stop when finished",
+  "结果会填进文本框，可以先改正再翻译。": "The result goes into the text box, where you can correct it before translating.",
+  "继续": "Resume",
+  "网络连接失败": "Network connection failed",
+  "翻译": "Translation",
+  "翻译中…": "Translating…",
+  "翻译出错": "Translation problem",
+  "翻译前可以先检查一下原文。": "You can check the source text first.",
+  "翻译服务返回错误 {0}": "The translation service returned error {0}",
+  "腾讯混元": "Tencent Hunyuan",
+  "腾讯混元 Lite · 免费模型": "Tencent Hunyuan Lite · free model",
+  "自动滚动": "Auto-scroll",
+  "自定义接口": "Custom endpoint",
+  "自定义接口 · 单语": "Custom endpoint · one language",
+  "英语": "English",
+  "视译": "Sight",
+  "视译：粘贴文字或放一张图片，逐句对照原文和参考译文，不用语音识别。": "Sight: paste text or add an image, then compare source and reference translation sentence by sentence. No speech recognition.",
+  "计算机辅助交替传译（CACI）": "Computer-assisted consecutive interpreting (CACI)",
+  "计算机辅助同声传译（CASI）": "Computer-assisted simultaneous interpreting (CASI)",
+  "计算机辅助视译（CAST）": "Computer-assisted sight translation (CAST)",
+  "让文字比声音晚固定的几秒出现，模拟同传时的滞后。": "Shows the text a fixed number of seconds after the sound, to imitate the lag of live interpreting.",
+  "讲者一边说，右侧一边出现原文和译文。": "Source and translation appear on the right while the speaker talks.",
+  "讲者讲完后点这里": "Press this when the speaker finishes",
+  "设备可能被拔出，或权限被收回。请重新连接，或换一个来源，再开始采集。": "The device may be unplugged or its permission removed. Reconnect it or choose another source, then start capture.",
+  "设备被占用": "The device is in use",
+  "识别中…": "Reading…",
+  "识别图片里的文字": "Read the text in the image",
+  "识别失败：{0}": "Could not read it: {0}",
+  "识别文字": "Read text",
+  "识别模型下载停住了，请检查能否访问 huggingface.co，然后刷新页面重试": "The speech model download stalled; check that you can reach huggingface.co, then refresh the page",
+  "识别模型下载失败，请检查能否访问 huggingface.co": "The speech model could not be downloaded; check that you can reach huggingface.co",
+  "识别模型意外停止，请刷新页面": "The speech model stopped unexpectedly; refresh the page",
+  "识别模型还没有加载，请先加载引擎": "The speech model is not loaded; load the engines first",
+  "译文 ·": "Translation ·",
+  "语言与引擎": "Languages and engines",
+  "语音识别": "Speech recognition",
+  "语音识别出错": "Speech recognition problem",
+  "语音识别组件下载失败": "The speech component could not be downloaded",
+  "语音识别说明": "About speech recognition",
+  "请停止后重新采集，选“整个屏幕”，并打开“同时分享系统音频”。macOS 不支持采集电脑声音，请改用浏览器标签页。": "Stop and start capture again, choose “Entire screen” and turn on “Also share system audio”. macOS cannot capture computer audio; use a browser tab instead.",
+  "请停止后重新采集，选择标签页，并打开“同时分享标签页音频”。": "Stop and start capture again, choose a tab and turn on “Also share tab audio”.",
+  "请先加载引擎": "Load the engines first",
+  "请先在第 1 步加载引擎。": "Load the engines in step 1 first.",
+  "请先在第 1 步加载引擎，然后再点开始。": "Load the engines in step 1, then press start again.",
+  "请先在第 2 步放入原文。": "Add the source text in step 2 first.",
+  "请先在第 2 步选择文件": "Choose a file in step 2 first",
+  "请先在第 2 步选择文件。": "Choose a file in step 2 first.",
+  "请先填写 {0} 的 API key": "Enter the API key for {0} first",
+  "请先填写自定义接口的地址": "Enter the base URL of the custom endpoint first",
+  "请先开始采集": "Start capture first",
+  "请先开始采集。": "Start capture first.",
+  "请先选择文件": "Choose a file first",
+  "请在地址栏的权限里允许麦克风，然后重新开始。": "Allow the microphone in the address-bar permissions, then start again.",
+  "请接好设备后点“重新查找设备”，或换一个来源。": "Plug the device in and press “Find devices again”, or choose another source.",
+  "请点地址栏里的麦克风图标，选择允许，然后重试。": "Click the microphone icon in the address bar, choose Allow, then try again.",
+  "请稍等": "Please wait",
+  "运行日志": "Log",
+  "还没有图片": "No image yet",
+  "还没有声音来源": "No sound source yet",
+  "还没有文件": "No file yet",
+  "还没有文字": "No text yet",
+  "这不是图片，请用 JPG、PNG 或截图。": "This is not an image. Use JPG, PNG or a screenshot.",
+  "这个文件没有处理成功": "This file could not be processed",
+  "这个文件还没有处理。请按左侧步骤开始识别与翻译，处理时可以继续播放。": "This file has not been processed. Follow the steps on the left and press Start; you can keep playing it meanwhile.",
+  "这个文件里没有声音": "This file has no sound",
+  "这个浏览器不支持 Web Speech，请用 Chrome 或 Edge，或换一个识别引擎": "This browser does not support Web Speech; use Chrome or Edge, or choose another speech engine",
+  "这个浏览器不能从播放的文件里取声音，请用 Chrome 或 Edge": "This browser cannot take sound from a playing file; use Chrome or Edge",
+  "这个浏览器或地址不允许采集声音，但仍可以处理文件。请用 Chrome 或 Edge 打开。": "This browser or address does not allow sound capture, but files still work. Open the page in Chrome or Edge.",
+  "这个浏览器没有内置翻译": "This browser has no built-in translator",
+  "这个浏览器没有内置翻译，需要电脑版 Chrome 138 以上或较新的 Edge。": "This browser has no built-in translator. It needs desktop Chrome 138 or later, or a recent Edge.",
+  "进行中": "Running",
+  "连不上 {0}，可能是网络问题，或服务商不允许网页直接访问": "Cannot reach {0}; it may be a network problem, or the provider does not allow access from a web page",
+  "连不上语音服务": "Cannot reach the speech service",
+  "退出全屏": "Exit full screen",
+  "选择声音来源，开始采集": "Choose the sound source and start capture",
+  "选择视频或音频文件": "Choose a video or audio file",
+  "逐句翻译": "Translate",
+  "逐短语": "By phrase",
+  "逐词": "By word",
+  "通义 Qwen-VL-OCR": "Qwen-VL-OCR",
+  "通义千问 Qwen": "Qwen",
+  "采集中": "Capturing",
+  "采集失败": "Capture failed",
+  "采集失败，请重试或换一个来源": "Capture failed. Try again or choose another source.",
+  "采集已结束": "Capture ended",
+  "重新处理": "Process again",
+  "重新查找设备": "Find devices again",
+  "需要 API key": "API key needed",
+  "需要允许访问声音": "Sound access is needed",
+  "音频输入设备 {0}": "Audio input device {0}",
+  "麦克风": "Microphone",
+  "麦克风、电脑或标签页里正在播放的声音": "Sound from the microphone, this computer or a tab",
+  "麦克风被禁用": "The microphone is blocked",
+  "默认引擎免费，不需要 key。": "The default engine is free and needs no key.",
+  "默认引擎免费，不需要 key。第一次要下载约 200 MB，以后直接用缓存。": "The default engines are free and need no key. The first load downloads about 200 MB, then it is cached.",
+  "📷 拍照": "📷 Take photo",
+  "详细说明": "More"
+};
 const uid = (()=>{ let n=0; return ()=>(++n); })();
 
 /* ---------------- Languages ---------------- */
@@ -652,21 +1128,22 @@ const E = {};
  'sourceArea','player','liveVideo','audioBox','audioSrcName','lvlBar','inputDot','scopeCanvas','waveCanvas',
  'srcPlaceholder','placeholderTxt','capBadge','capBadgeTxt','fsMini','mediaCtl','replayBtn','audioTime',
  'supportChips','segScroll','segEmpty','resumeScroll','panelHeads','srcLangLabel','tgtLangLabel',
- 'modeLiveBtn','modePlaybackBtn','modeExplain','srcLang','tgtLang','swapLang','langHint',
- 'grpLive','grpMedia','liveSource','refreshDevs','captureGuideBtn','startCap','pauseCap','resumeCap','stopCap','clearLive','capStatus',
+ 'modeLiveBtn','modePlaybackBtn','srcLang','tgtLang','swapLang',
+ 'grpLive','grpMedia','liveSource','refreshDevs','sourceNeed','startCap','pauseCap','resumeCap','stopCap','capStatus',
  'dropZone','mediaFile','mediaTag','clearMedia','mediaStatus',
  'asrEngine','whisperModel','whisperModelRow','mtEngine','initEngines','initStatus',
- 'asrKeyRow','asrKeyName','asrKey','asrModel','asrBase','mtKeyRow','mtKeyName','mtKey','mtModel','mtBase',
+ 'asrKeyRow','asrKey','asrModel','asrBase','mtKeyRow','mtKey','mtModel','mtBase',
  'termDrop','termFile','termTag','clearTerms','termStatus','sampleTerms',
  'startProc','stopProc','restartProc','procStatus','procProgWrap','procProgBar','procProgTxt',
- 'dispMode','incrMode','hlToggle','autoScrollToggle','fontSize','fontVal','delaySlider','delayVal','delayHint',
+ 'dispMode','incrMode','hlToggle','autoScrollToggle','fontSize','fontVal','delaySlider','delayVal','delayRow','incrRow',
  'clearOutput','newSession','exportJson','exportCsv','sessionStatus','helpBtn','diagLog','copyDiag',
  'modalBack','modal','modalTitle','modalBody','modalClose',
- 'taskCasiBtn','taskCaciBtn','taskCastBtn','taskExplain','liveModeWrap','asrBlock','asrLabel','mtLabel',
- 'caciAsrRow','caciAsrEngine','caciKeyRow','caciKeyName','caciKey','caciModel','caciBase',
- 'ocrRow','ocrEngine','ocrKeyRow','ocrKeyName','ocrKey','ocrModel','ocrBase',
+ 'taskCasiBtn','taskCaciBtn','taskCastBtn','taskExplain','liveModeWrap','asrBlock','asrLabel',
+ 'caciAsrRow','caciAsrEngine','caciKeyRow','caciKey','caciModel','caciBase',
+ 'ocrRow','ocrEngine','ocrKeyRow','ocrKey','ocrModel','ocrBase',
  'grpCaci','grpCast','grpProc','caciMt1','caciStart','caciEnd','caciRerun','caciNew','caciView','caciStatus',
  'asrLangHint','caciLangHint',
+ 'advEngines','grpEngines','grpSource','grpCaci2','grpCast2','caciStatus2','castStatus1','guide','guideBtn','guideClose','guideOff','themeBtn','tipBox',
  'castText','castDrop','castFile','castCam','castImgTag','castClearImg','castCamBtn','castOcrBtn','castGo','castClear','castStatus','castImg'
 ].forEach(id => E[id] = document.getElementById(id));
 
@@ -681,15 +1158,14 @@ function liveT(){ return S.liveClock0==null ? 0 : (performance.now()-S.liveClock
 let bannerTimer=null;
 function showBanner(title,msg,kind){
   E.banner.className = 'on' + (kind==='warn'?' warn':'');
-  E.bannerTitle.textContent = title;
-  E.bannerMsg.textContent = msg;
+  say(E.bannerTitle,title); say(E.bannerMsg,msg);
   clearTimeout(bannerTimer);
   if (kind==='warn') bannerTimer=setTimeout(hideBanner, 12000);
 }
 function hideBanner(){ E.banner.className=''; }
 E.bannerClose.onclick = hideBanner;
 
-function setStatus(el, txt, kind){ el.textContent = txt; el.className = 'statusLine' + (kind?' '+kind:''); }
+function setStatus(el, txt, kind){ say(el,txt); el.className = 'statusLine' + (kind?' '+kind:''); }
 
 /* ---------------- diagnostics ---------------- */
 const DIAG=[];
@@ -711,49 +1187,27 @@ window.addEventListener('unhandledrejection',e=>diag('ASYNC ERROR: '+String((e.r
 E.copyDiag.onclick=()=>{
   const txt=DIAG.join('\n');
   (navigator.clipboard?navigator.clipboard.writeText(txt):Promise.reject()).then(
-    ()=>setStatus(E.sessionStatus,'Diagnostics copied to clipboard.','ok'),
+    ()=>setStatus(E.sessionStatus,()=>tr('日志已复制'),'ok'),
     ()=>{ downloadBlob(new Blob([txt],{type:'text/plain'}),'cai-diagnostics.txt'); });
 };
 
 /* ---------------- Status chips ---------------- */
+// One short state, plus anything that needs attention. What is already visible elsewhere is not repeated.
 function refreshChips(){
-  const c=[];
-  if (S.task==='cast'){
-    c.push(S.cast.busy ? {t:'Working…', k:'busy'} : {t: S.segments.length ? S.segments.length+' sentences' : 'No text yet', k: S.segments.length?'ok':''});
-    if (S.cast.img) c.push({t:'Image loaded', k:'info'});
-  } else if (S.mode==='live'){
-    if (S.task==='caci'){
-      const C=S.caci;
-      if (C.phase===1) c.push({t:'Phase 1 · notes · '+fmtT(C.samples/SR16)+' recorded', k:'busy'});
-      else if (C.running) c.push({t:'Phase 2 · final ASR + MT', k:'busy'});
-      else if (C.phase===2) c.push({t:'Phase 2 ready', k:'ok'});
-    }
-    if (S.cap.active){
-      const voiced = (performance.now()-S.cap.lastVoice) < 600;
-      c.push({t:'Input detected', k: voiced?'ok':''});
-      if (S.cap.paused) c.push({t:'Paused', k:'busy'});
-      else if (S.cap.reconnecting) c.push({t:'Reconnecting', k:'busy'});
-      else c.push({t:'Listening', k:'ok'});
-    } else c.push({t:'Stopped', k:''});
-    if (S.processing) c.push({t:'Processing', k:'busy'});
-    const lat = avgLatency();
-    if (lat!=null && lat>3.5) c.push({t:'Latency high ('+lat.toFixed(1)+' s)', k:'err'});
-    else if (lat!=null) c.push({t:'Latency '+lat.toFixed(1)+' s', k:'info'});
+  const c=[], C=S.caci, cap=S.cap;
+  if (S.task==='cast'){ if (S.cast.busy) c.push({t:tr('处理中'), k:'busy'}); }
+  else if (S.mode==='live'){
+    if (C.running && S.task==='caci') c.push({t:tr('第二阶段处理中'), k:'busy'});
+    else if (cap.active && cap.paused) c.push({t:tr('已暂停'), k:'busy'});
+    else if (cap.reconnecting) c.push({t:tr('正在重新连接'), k:'busy'});
+    else if (S.processing) c.push({t: S.task==='caci' ? tr('正在听 {0}',fmtT(C.samples/SR16)) : tr('正在识别'), k:'ok'});
+    const playing = cap.kind!=='media' || !E.player.paused;
+    if (cap.active && !cap.paused && playing && performance.now()-cap.lastVoice>6000) c.push({t:tr('没有检测到声音'), k:'err'});
+    const lat=avgLatency();
+    if (S.processing && lat!=null && lat>3.5) c.push({t:tr('延迟较高 {0} 秒',lat.toFixed(1)), k:'err'});
   } else {
-    if (!S.media.loaded) c.push({t:'No media', k:''});
-    else {
-      c.push({t:'Media loaded', k:'info'});
-      if (S.media.processing) c.push({t:(S.media.wasProcessed?'Reprocessing':'Processing media')+(S.media.progressPct!=null?' '+Math.round(S.media.progressPct)+'%':''), k:'busy'});
-      else if (S.media.processed){
-        c.push({t:'Processing complete', k:'ok'});
-        c.push({t:'Synchronized', k:'ok'});
-      }
-      if (S.media.seeking) c.push({t:'Seeking', k:'busy'});
-      else if (E.player.ended) c.push({t:'Ended', k:''});
-      else if (!E.player.paused) c.push({t:'Playing', k:'ok'});
-      else c.push({t:'Paused', k:''});
-      if (S.media.delay>0) c.push({t:'Subtitle delay +'+S.media.delay.toFixed(1)+' s', k:'info'});
-    }
+    if (S.media.processing) c.push({t:tr('处理中')+(S.media.progressPct!=null?' '+Math.round(S.media.progressPct)+'%':''), k:'busy'});
+    if (S.media.delay>0) c.push({t:tr('字幕延迟 {0} 秒',S.media.delay.toFixed(1)), k:'info'});
   }
   E.chips.innerHTML = c.map(x=>'<span class="chip '+x.k+'"><span class="dot"></span>'+esc(x.t)+'</span>').join('');
 }
@@ -1012,7 +1466,7 @@ function renderSeg(seg, opts){
   row.classList.toggle('partial', seg.status!=='final');
   const srcCell=row.children[0], mtCell=row.children[1];
   srcCell.querySelector('.stamp').textContent = seg.tStart!=null ? fmtT(seg.tStart)+(seg.tEnd!=null?'–'+fmtT(seg.tEnd):'') : (seg.num ? '#'+seg.num : '');
-  mtCell.querySelector('.stamp').textContent = seg.mtText ? 'MT' : '';
+  mtCell.querySelector('.stamp').textContent = '';
 
   if (seg.status!=='final'){
     // partial: plain in-place text update (minimal jumping), highlight terms/numbers where feasible
@@ -1081,11 +1535,11 @@ function addSupportChips(seg){
     while (E.supportChips.children.length>150) E.supportChips.removeChild(E.supportChips.firstChild);
     E.supportChips.scrollTop=E.supportChips.scrollHeight;
   };
-  seg.numbers.forEach(n=>{ const c=convertNumber(n); mk('num', c ? n+' = '+c : n, 'Number detected in ASR'); });
-  seg.terms.forEach(t=>mk('term',t.src+' ⇄ '+t.tgt,'Terminology pair ('+t.pairSrc+' ⇄ '+t.pairTgt+')'));
+  seg.numbers.forEach(n=>{ const c=convertNumber(n); mk('num', c ? n+' = '+c : n, ''); });
+  seg.terms.forEach(t=>mk('term',t.src+' ⇄ '+t.tgt,''));
 }
 function flashRow(row){
-  row.style.transition='background .5s'; row.style.background='rgba(77,163,255,.18)';
+  row.style.transition='background .5s'; row.style.background='rgba(var(--accent-rgb),.18)';
   setTimeout(()=>{ row.style.background=''; },700);
 }
 
@@ -1130,11 +1584,11 @@ function setTerms(pairs, fileName){
   S.termMTCache={};
   if (S.terms.length){
     E.termTag.style.display='flex'; E.termTag.querySelector('.nm').textContent=fileName;
-    setStatus(E.termStatus, S.terms.length+' term pairs loaded (e.g. '+S.terms[S.terms.length-1].src+' ⇄ '+S.terms[S.terms.length-1].tgt+'). Matched in both languages.', 'ok');
+    setStatus(E.termStatus,()=>tr('已载入 {0} 条术语',S.terms.length),'ok');
     rehighlightSegments();
   } else {
     E.termTag.style.display='none';
-    setStatus(E.termStatus, fileName ? 'No valid term pairs found in the file. Check the format (source, target per line/row).' : 'No terminology loaded.', fileName?'err':'');
+    setStatus(E.termStatus, fileName ? ()=>tr('没有找到术语对，请检查格式：每行一对，两列。') : '', fileName?'err':'');
   }
   logEvent('terminology-loaded',{file:fileName, count:S.terms.length});
 }
@@ -1175,7 +1629,7 @@ async function loadTermFile(file){
     if (pairs.length && /^(source|src|term|术语|原文)/i.test(String(pairs[0].src||''))) pairs.shift();
     setTerms(pairs, file.name);
   }catch(err){
-    setStatus(E.termStatus,'Could not read that file. Please use TXT (tab/comma separated) or XLS/XLSX with two columns.','err');
+    setStatus(E.termStatus,()=>tr('打不开这个文件，请用 TXT 或两列的 XLS / XLSX。'),'err');
   }
 }
 let sheetJSp=null;
@@ -1208,15 +1662,15 @@ function clearOutput(){
   S.segments=[]; S.chipSeen.clear(); S.latWindow=[];
   E.segScroll.querySelectorAll('.segRow').forEach(r=>r.remove());
   E.segEmpty.style.display='';
-  E.segEmpty.innerHTML='No output yet.<br>Initialize the engines, then start capture (live) or upload &amp; process a file (playback).';
-  E.supportChips.innerHTML='<span class="empty">Detected numbers and terminology matches will appear here.</span>';
+  say(E.segEmpty,emptyText);
+  E.supportChips.innerHTML='<span class="empty"></span>';
   userScrolledUp=false; E.resumeScroll.classList.remove('on');
   refreshControls();
 }
 function inputSourceType(){
   if (S.task==='cast') return S.cast.img ? 'image (OCR): '+(S.cast.img.name||'pasted image') : 'text';
   if (S.mode==='playback') return S.media.file ? (S.media.isVideo?'uploaded video file':'uploaded audio file') : 'none';
-  return S.cap.label || E.liveSource.selectedOptions[0]?.textContent || 'microphone';
+  return S.cap.label || {'mic:default':'Microphone (system default)', sysaudio:'Computer audio (system sound)', display:'Tab / screen capture'}[E.liveSource.value] || E.liveSource.selectedOptions[0]?.textContent || 'microphone';
 }
 function exportMeta(){
   return {
@@ -1281,12 +1735,12 @@ function downloadBlob(blob,name){
 }
 E.exportJson.onclick=exportJSON;
 E.exportCsv.onclick=exportCSVfile;
-E.clearOutput.onclick=()=>{ clearOutput(); setStatus(E.sessionStatus,'Output cleared. Language, engine and terminology settings kept.','ok'); logEvent('clear-output'); };
+E.clearOutput.onclick=()=>{ clearOutput(); setStatus(E.sessionStatus,()=>tr('已清空，设置保留'),'ok'); logEvent('clear-output'); };
 E.newSession.onclick=()=>{
   stopEverything();
   clearOutput();
   S.events=[]; S.sessionStart=new Date(); S.liveClock0=null;
-  setStatus(E.sessionStatus,'New session started. Settings kept.','ok');
+  setStatus(E.sessionStatus,()=>tr('已开始新会话，设置保留'),'ok');
   logEvent('new-session');
 };
 
@@ -1297,7 +1751,7 @@ function caciMedia(){ return S.task==='caci' && S.caci.src==='media'; }
 function setCaciSource(src){
   const C=S.caci;
   if (src===C.src) return;
-  if (C.running || S.processing){ showBanner('Please wait','Phase 1 or phase 2 is still running. End it or wait for it to finish before switching between Live and Playback.','warn'); return; }
+  if (C.running || S.processing){ showBanner(()=>tr('请稍等'),()=>tr('第一或第二阶段还在进行，结束后再切换实时和文件。'),'warn'); return; }
   stopCapture();
   try{ E.player.pause(); }catch(e){}
   if (C.phase===1) C.phase=C.chunks.length?2:0;
@@ -1313,16 +1767,12 @@ function setMode(mode){
   E.modeLiveBtn.classList.toggle('active', mode==='live');
   E.modePlaybackBtn.classList.toggle('active', mode==='playback');
   updateBadge();
-  E.modeExplain.textContent = mode==='live'
-    ? 'Live mode processes a real-time audio stream (microphone, input device, tab/screen audio) with the system’s actual ASR/MT delay.'
-    : 'Playback mode processes an uploaded audio/video file. ASR/MT display is synchronized to the media timeline, with an optional fixed subtitle delay to simulate live latency.';
   E.grpLive.style.display = mode==='live'?'':'none';
   E.grpMedia.style.display = mode==='playback'?'':'none';
-  E.grpMedia.open = mode==='playback';
   if (S.task!=='casi') return;
   if (mode==='playback' && S.asrEngine==='webspeech'){
     S.asrEngine='whisper'; E.asrEngine.value='whisper'; invalidateEngines();
-    showBanner('ASR engine switched to Whisper','Playback mode transcribes uploaded files with the in-browser Whisper engine. Press “Initialize engines” to load it.','warn');
+    showBanner(()=>tr('已改用 Whisper'),()=>tr('Web Speech 不能处理文件。请重新加载引擎。'),'warn');
   }
   updateSourceArea();
   refreshChips(); refreshControls();
@@ -1338,7 +1788,6 @@ function refreshControls(){
   E.pauseCap.disabled = !live || !cap.active || cap.paused;
   E.resumeCap.disabled = !live || !cap.active || !cap.paused;
   E.stopCap.disabled = !live || !cap.active;
-  E.clearLive.disabled = !live || (!S.segments.length && !cap.active);
   // engine availability per mode
   E.asrEngine.querySelector('[value=webspeech]').disabled = !live || caciMedia();
   E.whisperModelRow.style.display = (S.asrEngine==='whisper' || (S.task==='caci' && S.caciAsr==='whisper')) ? '' : 'none';
@@ -1347,41 +1796,54 @@ function refreshControls(){
   const ready=S.ready.asr&&S.ready.mt;
   if (live){
     E.startProc.disabled = !ready || S.processing || !cap.active;
-    E.startProc.title = !ready?'Initialize engines first': !cap.active?'Start capture first':'';
+    E.startProc.title = !ready?tr('请先加载引擎'): !cap.active?tr('请先开始采集'):'';
     E.stopProc.disabled = !S.processing;
     E.restartProc.disabled = !ready || !cap.active;
-    E.restartProc.textContent='Restart live processing';
   } else {
     E.startProc.disabled = !ready || !S.media.loaded || S.media.processing || S.media.processed;
-    E.startProc.title = !ready?'Initialize engines first': !S.media.loaded?'Upload a media file first':'';
+    E.startProc.title = !ready?tr('请先加载引擎'): !S.media.loaded?tr('请先选择文件'):'';
     E.stopProc.disabled = !S.media.processing;
     E.restartProc.disabled = !ready || !S.media.loaded || S.media.processing;
-    E.restartProc.textContent='Reprocess media';
   }
   E.initEngines.disabled = S.initializing;
   // playback-only display control
   E.delaySlider.disabled = live;
-  E.delayHint.style.opacity = live? .55 : 1;
+  E.delayRow.hidden = live;
+  E.incrRow.hidden = S.task==='cast';
   E.replayBtn.disabled = !S.media.loaded;
   // export
   const has=S.segments.some(s=>s.srcText);
   E.exportJson.disabled=!has; E.exportCsv.disabled=!has;
   E.clearOutput.disabled=!has;
+  const C=S.caci, listening=S.processing && C.phase===1, running=live?S.processing:S.media.processing;
+  const show=(el,on)=>{ el.hidden=!on; };
+  show(E.startCap,!cap.active); show(E.refreshDevs,!cap.active); show(E.stopCap,cap.active);
+  show(E.pauseCap,cap.active && !cap.paused); show(E.resumeCap,cap.active && cap.paused);
+  E.liveSource.disabled=cap.active; updateSourceNeed();
+  show(E.dropZone,!S.media.file);
+  show(E.caciStart,!listening); show(E.caciEnd,listening);
+  show(E.caciView,!E.caciView.disabled); show(E.caciRerun,!E.caciRerun.disabled); show(E.caciNew,!E.caciNew.disabled);
+  show(E.castDrop,!S.cast.img); show(E.castOcrBtn,!!S.cast.img); show(E.castCamBtn,!S.cast.img && matchMedia('(pointer:coarse)').matches);
+  show(E.castClear,!S.cast.busy && (S.segments.length>0 || !!S.cast.img));
+  show(E.startProc,!running && !(S.mode==='playback' && S.media.processed)); show(E.stopProc,running);
+  show(E.restartProc,S.mode==='playback' && S.media.processed && !running);
+  refreshSteps();
 }
 
 /* ---------- sidebar collapse / fullscreen ---------- */
 E.sideToggle.onclick=()=>E.app.classList.toggle('side-collapsed');
 function goFullscreen(){
   if (document.fullscreenElement) document.exitFullscreen();
-  else $('#stage').requestFullscreen().catch(()=>showBanner('Fullscreen unavailable','Your browser blocked fullscreen. Try pressing F11 instead.','warn'));
+  else $('#stage').requestFullscreen().catch(()=>showBanner(()=>tr('无法全屏'),()=>tr('浏览器阻止了全屏，可以按 F11。'),'warn'));
 }
 E.fsBtn.onclick=goFullscreen; E.fsMini.onclick=goFullscreen;
-document.addEventListener('fullscreenchange',()=>{
+function fsLabels(){
   const fs=!!document.fullscreenElement;
-  E.fsBtn.textContent = fs?'⛶ Exit fullscreen':'⛶ Fullscreen';
-  E.fsMini.textContent = fs?'✕ Exit (Esc)':'⛶';
-  E.fsMini.title = fs?'Exit fullscreen (or press Esc)':'Fullscreen workspace';
-});
+  E.fsBtn.textContent = '⛶ '+tr('全屏');
+  E.fsMini.textContent = fs?'✕ '+tr('退出全屏'):'⛶';
+  E.fsMini.title = fs?tr('退出全屏'):tr('全屏');
+}
+document.addEventListener('fullscreenchange',fsLabels);
 // double-clicking the video opens the WORKSPACE fullscreen (video + support strip + ASR/MT),
 // never the video-only native fullscreen
 E.player.addEventListener('dblclick',e=>{ e.preventDefault(); if(!document.fullscreenElement) goFullscreen(); });
@@ -1389,20 +1851,19 @@ E.player.addEventListener('dblclick',e=>{ e.preventDefault(); if(!document.fulls
 /* ---------- language selection ---------- */
 function populateLangs(){
   for (const sel of [E.srcLang,E.tgtLang])
-    sel.innerHTML=LANGS.map(l=>'<option value="'+l.code+'">'+esc(l.name)+'</option>').join('');
+    sel.innerHTML=LANGS.map(l=>'<option value="'+l.code+'">'+esc(langName(l.code))+'</option>').join('');
   E.srcLang.value=S.srcLang; E.tgtLang.value=S.tgtLang;
   updateLangLabels();
 }
 function updateLangLabels(){
-  E.srcLangLabel.textContent=langBy(S.srcLang).name;
-  E.tgtLangLabel.textContent=langBy(S.tgtLang).name;
-  E.langHint.textContent='Interpreting direction: '+langBy(S.srcLang).name+' → '+langBy(S.tgtLang).name+'. Applies to newly processed audio; use Restart/Reprocess for existing output.';
+  E.srcLangLabel.textContent=langName(S.srcLang);
+  E.tgtLangLabel.textContent=langName(S.tgtLang);
 }
 function onLangChange(which){
   const src=E.srcLang.value, tgt=E.tgtLang.value;
   if (src===tgt){ // prevent invalid same-language pair by swapping the other side
     if (which==='src') E.tgtLang.value = S.srcLang; else E.srcLang.value = S.tgtLang;
-    showBanner('Languages swapped','Source and target languages must be different, so the other side was switched automatically.','warn');
+    showBanner(()=>tr('已交换语言'),()=>tr('源语和目标语不能相同，另一项已自动调整。'),'warn');
   }
   S.srcLang=E.srcLang.value; S.tgtLang=E.tgtLang.value;
   updateLangLabels(); filterEnginesByLang(); logEvent('language-change',{source:S.srcLang,target:S.tgtLang});
@@ -1416,24 +1877,22 @@ E.swapLang.onclick=()=>{ const s=S.srcLang; E.srcLang.value=S.tgtLang; E.tgtLang
 const SR16=16000;
 
 /* ---------- input device list ---------- */
+let micDevices=[];
+function renderSources(){
+  const prev=E.liveSource.value, opt=(v,t)=>'<option value="'+esc(v)+'">'+esc(t)+'</option>';
+  E.liveSource.innerHTML=opt('mic:default',tr('麦克风'))+
+    micDevices.map((d,i)=>opt('dev:'+d.deviceId, d.label||tr('音频输入设备 {0}',i+1))).join('')+
+    opt('sysaudio',tr('电脑声音'))+opt('display',tr('浏览器标签页'));
+  if ([...E.liveSource.options].some(o=>o.value===prev)) E.liveSource.value=prev;
+}
 async function listDevices(unlock){
   try{
     if (unlock){ // getting a throwaway stream unlocks device labels
       try{ (await navigator.mediaDevices.getUserMedia({audio:true})).getTracks().forEach(t=>t.stop()); }catch(e){}
     }
-    const devs=await navigator.mediaDevices.enumerateDevices();
-    const mics=devs.filter(d=>d.kind==='audioinput');
-    let html='<option value="mic:default">Microphone (system default)</option>';
-    mics.forEach((d,i)=>{ if(d.deviceId && d.deviceId!=='default')
-      html+='<option value="dev:'+esc(d.deviceId)+'">'+esc(d.label||('Audio input device '+(i+1)))+'</option>'; });
-    html+='<option value="sysaudio">Computer audio — sound playing on this computer</option>';
-    html+='<option value="display">Browser tab / screen capture (with audio)</option>';
-    const prev=E.liveSource.value;
-    E.liveSource.innerHTML=html;
-    if ([...E.liveSource.options].some(o=>o.value===prev)) E.liveSource.value=prev;
-  }catch(e){
-    E.liveSource.innerHTML='<option value="mic:default">Microphone (system default)</option><option value="sysaudio">Computer audio — sound playing on this computer</option><option value="display">Browser tab / screen capture (with audio)</option>';
-  }
+    micDevices=(await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind==='audioinput' && d.deviceId && d.deviceId!=='default');
+  }catch(e){ micDevices=[]; }
+  renderSources();
 }
 E.refreshDevs.onclick=()=>listDevices(true);
 
@@ -1451,7 +1910,7 @@ function updateSourceArea(){
     if (S.cast.imgUrl){ E.castImg.src=S.cast.imgUrl; E.castImg.style.display='block'; A.classList.add('video-mode'); }
     else {
       E.srcPlaceholder.classList.remove('off');
-      E.placeholderTxt.textContent='Paste the source text in the sidebar, or load a photo/scan of it. The image stays visible here while you read.';
+      say(E.placeholderTxt,()=>tr('还没有图片'));
       A.classList.add('compact');
     }
     return;
@@ -1459,21 +1918,21 @@ function updateSourceArea(){
   if (S.mode==='live' && !caciMedia()){
     if (!S.cap.active){
       E.srcPlaceholder.classList.remove('off');
-      E.placeholderTxt.textContent='Select a live input source and press “Start capture”. For system audio from another app, use tab/screen capture with audio — see the capture guide.';
+      say(E.placeholderTxt,()=>tr('还没有声音来源'));
       A.classList.add('compact');
     } else if (S.cap.kind==='display' && S.cap.stream.getVideoTracks().length){
       E.liveVideo.style.display='block'; A.classList.add('video-mode','fs-video');
       const hasA=S.cap.hasAudio;
       E.capBadge.className='on '+(hasA?'good':'bad');
-      E.capBadgeTxt.textContent=hasA?'Audio is being captured':'No audio captured — reshare and tick “Also share tab audio”';
+      say(E.capBadgeTxt,()=>hasA?tr('正在采集声音'):tr('没有采集到声音'));
     } else {
       E.audioBox.classList.add('on'); A.classList.add('slim');   // level meter only; no oscilloscope
-      E.audioSrcName.textContent=S.cap.label;
+      E.audioSrcName.textContent= S.cap.kind==='sysaudio' ? tr('电脑声音') : S.cap.kind==='display' ? tr('浏览器标签页') : S.cap.label==='Microphone (system default)' ? tr('麦克风') : S.cap.label;
     }
   } else {
     if (!S.media.loaded){
       E.srcPlaceholder.classList.remove('off');
-      E.placeholderTxt.textContent='Upload a local video or audio file in the sidebar (Media file section).';
+      say(E.placeholderTxt,()=>tr('还没有文件'));
       A.classList.add('compact');
     } else if (S.media.isVideo){
       E.player.style.display='block'; A.classList.add('video-mode');
@@ -1495,15 +1954,15 @@ async function startCapture(){
     let stream,kind,label;
     if (caciMedia()){
       // CACI playback: tap the audio of the file playing in the page (it stays audible).
-      if (!S.media.loaded) throw new Error('Upload a video or audio file first (Media file section).');
+      if (!S.media.loaded) throw uiErr('请先在第 2 步选择文件');
       const P=E.player;
       if (P.ended || (P.duration && P.currentTime>=P.duration-0.05)) P.currentTime=0;
       await P.play();
       const cs=P.captureStream || P.mozCaptureStream;
-      if (!cs) throw new Error('This browser cannot capture audio from a playing file. Use Chrome or Edge.');
+      if (!cs) throw uiErr('这个浏览器不能从播放的文件里取声音，请用 Chrome 或 Edge');
       stream=cs.call(P);
       for (let i=0;i<20 && !stream.getAudioTracks().length;i++) await new Promise(r=>setTimeout(r,50));
-      if (!stream.getAudioTracks().length) throw new Error('The file has no audio track that the browser can capture.');
+      if (!stream.getAudioTracks().length) throw uiErr('这个文件里没有声音');
       kind='media'; label='Media file: '+S.media.file.name;
     } else if (sel==='display' || sel==='sysaudio'){
       const opts = sel==='sysaudio'
@@ -1517,11 +1976,11 @@ async function startCapture(){
     } else {
       const c= sel==='mic:default' ? {audio:true} : {audio:{deviceId:{exact:sel.slice(4)}}};
       stream=await navigator.mediaDevices.getUserMedia(c);
-      kind='mic'; label=E.liveSource.selectedOptions[0]?.textContent||'Microphone';
+      kind='mic'; label= sel==='mic:default' ? 'Microphone (system default)' : (E.liveSource.selectedOptions[0]?.textContent||'Microphone');
     }
     if (S.liveClock0==null) S.liveClock0=performance.now();
     const cap=S.cap;
-    cap.stream=stream; cap.kind=kind; cap.label=label; cap.active=true; cap.paused=false;
+    cap.stream=stream; cap.kind=kind; cap.label=label; cap.active=true; cap.paused=false; cap.lastVoice=performance.now();
     cap.hasAudio=stream.getAudioTracks().length>0;
 
     if (cap.hasAudio){
@@ -1561,47 +2020,61 @@ async function startCapture(){
     }
     if (kind==='display' || kind==='sysaudio'){
       const vt=stream.getVideoTracks()[0];
-      if (vt) vt.onended=()=>{ if(S.cap.active){ stopCapture(); showBanner('Capture ended','Screen/tab sharing was stopped in the browser. Start capture again when ready.','warn'); } };
+      if (vt) vt.onended=()=>{ if(S.cap.active){ stopCapture(); showBanner(()=>tr('采集已结束'),()=>tr('浏览器停止了共享。需要时请重新开始采集。'),'warn'); } };
       if (kind==='display'){
         E.liveVideo.srcObject=stream; E.liveVideo.play().catch(()=>{});
         if (!cap.hasAudio)
-          showBanner('No audio in this capture','The shared screen/tab has no audio. On the share dialog, pick a Chrome Tab and tick “Also share tab audio”. Note: macOS cannot share full-screen audio — use tab capture or a virtual audio device (see capture guide).','warn');
+          showBanner(()=>tr('没有采集到声音'),()=>tr('请停止后重新采集，选择标签页，并打开“同时分享标签页音频”。'),'warn');
       } else if (!cap.hasAudio)
-        showBanner('No system audio captured','In the share dialog choose “Entire screen” and tick “Also share system audio”, then start capture again. On macOS, Chrome cannot capture system audio at all — use “Browser tab” capture for sound playing in a tab, or install the free BlackHole virtual audio device and select it as a microphone input (see capture guide).','warn');
+        showBanner(()=>tr('没有采集到电脑声音'),()=>tr('请停止后重新采集，选“整个屏幕”，并打开“同时分享系统音频”。macOS 不支持采集电脑声音，请改用浏览器标签页。'),'warn');
     }
     const at=stream.getAudioTracks()[0];
-    if (at) at.onended=()=>{ if(S.cap.active && S.cap.kind==='media'){ stopCapture(); return; } if(S.cap.active){ stopCapture(); showBanner('Input disconnected','The audio input stream ended (device unplugged or permission revoked). Reconnect the device or choose another input source, then start capture again.','warn'); } };
+    if (at) at.onended=()=>{ if(S.cap.active && S.cap.kind==='media'){ stopCapture(); return; } if(S.cap.active){ stopCapture(); showBanner(()=>tr('声音输入断开了'),()=>tr('设备可能被拔出，或权限被收回。请重新连接，或换一个来源，再开始采集。'),'warn'); } };
 
-    setStatus(E.capStatus,'Capturing: '+label+(cap.hasAudio?'':' (no audio!)'), cap.hasAudio?'ok':'err');
+    setStatus(E.capStatus,cap.hasAudio?'':()=>tr('没有采集到声音，请停止后重新选择，并打开分享音频'), cap.hasAudio?'ok':'err');
     diag('Capture started: '+label+' — audio track: '+(cap.hasAudio?'yes':'NO'));
     logEvent('capture-start',{source:label});
     updateSourceArea(); refreshChips(); refreshControls();
     startMeterLoop();
   }catch(err){
     const n=err && err.name;
-    if (n==='NotAllowedError') showBanner('Permission needed','The browser blocked audio capture. Click the camera/microphone icon in the address bar, allow access, and try again. For tab capture, choose a tab and tick “Also share tab audio”.');
-    else if (n==='NotFoundError') showBanner('No input found','No audio input device was found for that selection. Plug in a device or press “Refresh devices”, or try tab/screen capture instead.');
-    else if (n==='NotReadableError') showBanner('Device busy','The audio device could not be opened (it may be in use by another app). Close other apps using it or pick a different input source.');
-    else showBanner('Capture failed', friendly(err)+' Try a different input source, or check browser audio permissions.');
-    setStatus(E.capStatus,'Capture failed.','err');
+    if (n==='NotAllowedError') showBanner(()=>tr('需要允许访问声音'),()=>tr('请点地址栏里的麦克风图标，选择允许，然后重试。'));
+    else if (n==='NotFoundError') showBanner(()=>tr('没有找到这个设备'),()=>tr('请接好设备后点“重新查找设备”，或换一个来源。'));
+    else if (n==='NotReadableError') showBanner(()=>tr('设备被占用'),()=>tr('其他程序可能正在使用这个设备。请关闭它，或换一个来源。'));
+    else showBanner(()=>tr('采集失败'),()=>friendly(err));
+    setStatus(E.capStatus,()=>tr('采集失败，请重试或换一个来源'),'err');
   }
 }
-function friendly(err){ return (err && err.message ? String(err.message).slice(0,140) : 'Unknown error.'); }
+function friendly(err){
+  if (err && err.ui) return tr(err.ui[0],...err.ui[1]);
+  const m=err && err.message ? String(err.message) : '';
+  if (!m) return tr('未知错误');
+  if (/failed to fetch|networkerror|load failed/i.test(m)) return tr('网络连接失败');
+  if (/speech library/.test(m)) return tr('语音识别组件下载失败');
+  return m.slice(0,140);
+}
+// The engine's name as the menus show it, so messages and menus always agree.
+function engineName(prov){
+  for (const [cat,sel] of [[ASR_PROVIDERS,E.asrEngine],[MT_PROVIDERS,E.mtEngine],[OCR_PROVIDERS,E.ocrEngine]])
+    for (const id in cat) if (cat[id]===prov){ const o=sel.querySelector('option[value="'+id+'"]'); if (o) return o.textContent.split(' · ')[0]; }
+  return prov.name;
+}
+const langName=c=>tr({zh:'中文',en:'英语'}[c]||langBy(c).name);
 
 function pauseCapture(){
   if (!S.cap.active||S.cap.paused) return;
   S.cap.paused=true;
   S.cap.stream.getAudioTracks().forEach(t=>t.enabled=false);
   if (S.processing && S.asrEngine==='webspeech') stopWebSpeechSoft();
-  setStatus(E.capStatus,'Capture paused.','busy');
+  setStatus(E.capStatus,'');
   logEvent('capture-pause'); refreshChips(); refreshControls();
 }
 function resumeCapture(){
   if (!S.cap.active||!S.cap.paused) return;
-  S.cap.paused=false;
+  S.cap.paused=false; S.cap.lastVoice=performance.now();
   S.cap.stream.getAudioTracks().forEach(t=>t.enabled=true);
   if (S.processing && S.asrEngine==='webspeech') startWebSpeech();
-  setStatus(E.capStatus,'Capturing: '+S.cap.label,'ok');
+  setStatus(E.capStatus,'');
   logEvent('capture-resume'); refreshChips(); refreshControls();
 }
 function stopCapture(){
@@ -1612,13 +2085,12 @@ function stopCapture(){
   E.liveVideo.srcObject=null;
   Object.assign(S.cap,{active:false,paused:false,stream:null,ctx:null,analyser:null,proc:null,kind:null,hasAudio:false});
   liveSeg.reset();
-  setStatus(E.capStatus,'Capture stopped.');
+  setStatus(E.capStatus,'');
   logEvent('capture-stop');
   updateSourceArea(); refreshChips(); refreshControls();
 }
 E.startCap.onclick=startCapture; E.pauseCap.onclick=pauseCapture;
 E.resumeCap.onclick=resumeCapture; E.stopCap.onclick=stopCapture;
-E.clearLive.onclick=()=>{ stopCapture(); clearOutput(); S.liveClock0=null; setStatus(E.capStatus,'Live session cleared. Settings kept.'); logEvent('clear-live-session'); };
 
 /* ---------- level meter + oscilloscope ---------- */
 let meterRAF=null;
@@ -1644,7 +2116,7 @@ function drawScope(buf){
   const c=E.scopeCanvas, g=c.getContext('2d');
   if (c.width!==c.clientWidth) { c.width=c.clientWidth; c.height=c.clientHeight; }
   g.clearRect(0,0,c.width,c.height);
-  g.strokeStyle='#4da3ff'; g.lineWidth=1.6; g.beginPath();
+  g.strokeStyle=cssVar('--accent'); g.lineWidth=1.6; g.beginPath();
   const mid=c.height/2;
   for(let x=0;x<c.width;x++){
     const v=buf[Math.floor(x/c.width*buf.length)]||0;
@@ -1729,7 +2201,7 @@ const liveSeg=new LiveSegmenter((audio,t0,t1)=>{
       .catch(err=>{
         if (seg.row) seg.row.remove(); S.segments=S.segments.filter(s=>s!==seg);
         diag('Cloud ASR error: '+friendly(err),'err');
-        showBanner('Cloud ASR problem', friendly(err)+'. Check the API key in the Engines section, or switch ASR engine and re-initialize.','warn');
+        showBanner(()=>tr('语音识别出错'),()=>tr('{0}。请检查 API key，或换一个识别引擎。',friendly(err)),'warn');
       });
   } else whisperEnqueue(audio,seg);
 });
@@ -1888,7 +2360,7 @@ function whisperResult(id,text,errMsg,chunks){
   if (errMsg!=null && text==null){
     if (seg.row) seg.row.remove();
     S.segments=S.segments.filter(s=>s!==seg);
-    showBanner('ASR problem','Whisper could not transcribe a segment ('+String(errMsg).slice(0,90)+'). Processing continues; if it repeats, press Restart or re-initialize the engines.','warn');
+    showBanner(()=>tr('有一段没有识别出来'),()=>tr('其余内容会继续处理。如果反复出现，请重新加载引擎。'),'warn');
     return;
   }
   if (seg.timeline==='live-session') liveSegReady(seg,text);
@@ -1928,8 +2400,8 @@ function startWebSpeech(){
   };
   rec.onerror=ev=>{
     if (ev.error==='no-speech'||ev.error==='aborted') return;
-    if (ev.error==='not-allowed') showBanner('Microphone blocked','Speech recognition was denied microphone access. Allow the microphone in the address-bar permissions, then press “Restart live processing”.');
-    else if (ev.error==='network') showBanner('Speech service unreachable','The browser speech service needs an internet connection. Check connectivity, or switch the ASR engine to Whisper (in-browser) and re-initialize.','warn');
+    if (ev.error==='not-allowed') showBanner(()=>tr('麦克风被禁用'),()=>tr('请在地址栏的权限里允许麦克风，然后重新开始。'));
+    else if (ev.error==='network') showBanner(()=>tr('连不上语音服务'),()=>tr('Web Speech 需要联网。请检查网络，或换一个识别引擎。'),'warn');
   };
   rec.onend=()=>{
     if (S.processing && S.cap.active && !S.cap.paused){
@@ -1970,21 +2442,21 @@ function sherpaLoadScript(url){
 async function sherpaInit(onProgress){
   const m=SHERPA_MODELS[S.asrEngine];
   if (SH.loaded===S.asrEngine && SH.rec) return;
-  if (SH.loaded) throw new Error('Another in-browser speech model is already loaded. Reload the page to switch models.');
+  if (SH.loaded) throw uiErr('已经加载了另一个识别模型，请刷新页面后再换');
   const base='https://huggingface.co/spaces/'+m.space+'/resolve/main/';
   try{ await sherpaLoadScript(base+'sherpa-onnx-asr.js'); }
-  catch(e){ throw new Error('Could not download the in-browser speech model from Hugging Face ('+friendly(e)+')'); }
+  catch(e){ throw uiErr('识别模型下载失败，请检查能否访问 huggingface.co'); }
   await new Promise((resolve,reject)=>{
     // Fail clearly if the model download stops making progress for 90 s.
     let last=Date.now(), lastPct=-1;
     const watchdog=setInterval(()=>{ if (Date.now()-last>90000){ clearInterval(watchdog);
-      reject(new Error('the speech-model download stalled at '+Math.round(Math.max(0,lastPct))+'% (no progress for 90 s). Check the connection to huggingface.co and press “Initialize engines” again; finished parts are not cached, so a reload may be needed')); } },5000);
+      reject(uiErr('识别模型下载停住了，请检查能否访问 huggingface.co，然后刷新页面重试')); } },5000);
     window.Module={
       locateFile:p=>base+p,
       setStatus:t=>{ const g=t&&t.match(/\((\d+(?:\.\d+)?)\/(\d+(?:\.\d+)?)\)/);
         if(g){ const pct=+g[1]/+g[2]*100; if(pct!==lastPct){ lastPct=pct; last=Date.now(); } if(onProgress) onProgress(pct); } },
       print:()=>{}, printErr:t=>console.warn('[sherpa]',t),
-      onAbort:w=>{ clearInterval(watchdog); reject(new Error('speech runtime aborted: '+w)); },
+      onAbort:w=>{ clearInterval(watchdog); reject(uiErr('识别模型意外停止，请刷新页面')); },
       onRuntimeInitialized:()=>{ clearInterval(watchdog); resolve(); }
     };
     sherpaLoadScript(base+'sherpa-onnx-wasm-main-asr.js').catch(e=>{ clearInterval(watchdog); reject(e); });
@@ -2074,7 +2546,7 @@ function sherpaFinish(){
 }
 // Playback mode: transcribe one speech segment with a fresh stream.
 async function sherpaTranscribe(audio){
-  if (!SH.rec) throw new Error('In-browser speech model is not loaded — press “Initialize engines”.');
+  if (!SH.rec) throw uiErr('识别模型还没有加载，请先加载引擎');
   const st=SH.rec.createStream();
   try{
     st.acceptWaveform(SR16,audio);
@@ -2091,22 +2563,22 @@ async function sherpaTranscribe(audio){
 const CMT={};   // 'en-zh' -> Translator
 // Some Chromium-based browsers expose the Translator API but never answer; don't hang on them.
 function withTimeout(promise,ms,what){
-  return Promise.race([promise,new Promise((_,rej)=>setTimeout(()=>rej(new Error(what+' did not respond within '+Math.round(ms/1000)+' s')),ms))]);
+  return Promise.race([promise,new Promise((_,rej)=>setTimeout(()=>rej(uiErr('等待太久没有响应')),ms))]);
 }
 async function chromeMtInit(src,tgt){
-  if (!('Translator' in self)) throw new Error('this browser has no built-in Translator API');
+  if (!('Translator' in self)) throw uiErr('这个浏览器没有内置翻译');
   const key=src+'-'+tgt;
   if (CMT[key]) return CMT[key];
-  setStatus(E.initStatus,'Preparing the built-in translator…','busy');
+  setStatus(E.initStatus,()=>tr('正在准备翻译…'),'busy');
   const pair={sourceLanguage:src,targetLanguage:tgt};
   const av=await withTimeout(Translator.availability(pair),8000,'the built-in translator');
-  if (av==='unavailable') throw new Error('the built-in translator does not support '+src+'→'+tgt);
+  if (av==='unavailable') throw uiErr('内置翻译不支持这两种语言');
   // A first-time language-pack download can take a while; allow longer once it reports progress.
   let progressed=false;
   const create=Translator.create({...pair, monitor(m){ m.addEventListener('downloadprogress',e=>{
     progressed=true;
     const p=e.loaded<=1?e.loaded*100:e.loaded/(e.total||1)*100;
-    setStatus(E.initStatus,'Downloading the built-in translator language pack: '+Math.round(p)+'%','busy'); }); }});
+    setStatus(E.initStatus,()=>tr('正在下载翻译语言包 {0}%',Math.round(p)),'busy'); }); }});
   CMT[key]=await withTimeout(create,20000,'the built-in translator').catch(e=>{ if(progressed) return create; throw e; });
   diag('Chrome built-in translator ready: '+src+'→'+tgt);
   return CMT[key];
@@ -2166,11 +2638,9 @@ function filterEnginesByLang(){
   updateLangHints();
 }
 function asrHint(id){
-  const s=langBy(S.srcLang).name, t=langBy(S.tgtLang).name;
-  if (id==='same') return '直接使用第一阶段的文字。';
-  return asrMixed(id)
-    ? '中英混合：同一段音频里 '+s+' 和 '+t+' 都能识别，每句按实际说的语言自动决定翻译方向。'
-    : '单语：只识别源语（'+s+'）。说 '+t+' 的部分识别不准，需要时请交换方向。';
+  if (id==='same') return tr('直接使用第一阶段的文字。');
+  return asrMixed(id) ? tr('两种语言都能识别，每句按实际说的语言决定翻译方向。')
+                      : tr('只识别源语（{0}）。说另一种语言时请交换方向。',langName(S.srcLang));
 }
 function updateLangHints(){
   if (!E.asrLangHint) return;
@@ -2188,10 +2658,10 @@ function cfgFor(id,prov){ const c=KEYS[id]||{}; return { key:(c.key||'').trim(),
 function updateEngineKeyUI(){
   const ap=ASR_PROVIDERS[S.asrEngine];
   E.asrKeyRow.style.display= ap?'':'none';
-  if (ap){ const c=cfgFor(S.asrEngine,ap); E.asrKeyName.textContent=ap.name; E.asrKey.value=c.key; E.asrModel.value=c.model; E.asrBase.value=c.base; }
+  if (ap){ const c=cfgFor(S.asrEngine,ap); E.asrKey.value=c.key; E.asrModel.value=c.model; E.asrBase.value=c.base; }
   const mp= isLlmMT()? MT_PROVIDERS[S.mtEngine] : null;
   E.mtKeyRow.style.display= mp?'':'none';
-  if (mp){ const c=cfgFor(S.mtEngine,mp); E.mtKeyName.textContent=mp.name; E.mtKey.value=c.key; E.mtModel.value=c.model; E.mtBase.value=c.base; }
+  if (mp){ const c=cfgFor(S.mtEngine,mp); E.mtKey.value=c.key; E.mtModel.value=c.model; E.mtBase.value=c.base; }
 }
 ['asrKey','asrModel','asrBase'].forEach(id=>E[id].oninput=()=>{
   KEYS[S.asrEngine]={key:E.asrKey.value.trim(), model:E.asrModel.value.trim(), base:E.asrBase.value.trim()}; saveKeys();
@@ -2214,17 +2684,17 @@ function f32ToWav(f32){
 async function cloudTranscribe(audio, eng){
   eng=eng||S.asrEngine;
   const prov=ASR_PROVIDERS[eng], cfg=cfgFor(eng,prov);
-  if (!cfg.key) throw new Error('no API key set for '+prov.name+' — paste it in the Engines section');
-  if (!cfg.base) throw new Error('no base URL set for the custom ASR engine');
+  if (!cfg.key) throw uiErr('请先填写 {0} 的 API key',engineName(prov));
+  if (!cfg.base) throw uiErr('请先填写自定义接口的地址');
   const fd=new FormData();
   fd.append('file', f32ToWav(audio), 'audio.wav');
   fd.append('model', cfg.model);
   if (prov.verbose){ fd.append('response_format','verbose_json'); fd.append('language', S.srcLang); }
   let r;
   try{ r=await fetch(cfg.base+'/audio/transcriptions',{method:'POST', headers:{'Authorization':'Bearer '+cfg.key}, body:fd}); }
-  catch(e){ throw new Error(prov.name+' could not be reached from the browser (network problem, or the provider blocks browser/CORS requests)'); }
-  if (r.status===401||r.status===403) throw new Error(prov.name+' rejected the API key (HTTP '+r.status+')');
-  if (!r.ok) throw new Error(prov.name+' returned HTTP '+r.status);
+  catch(e){ throw uiErr('连不上 {0}，可能是网络问题，或服务商不允许网页直接访问',engineName(prov)); }
+  if (r.status===401||r.status===403) throw uiErr('{0} 不接受这个 API key',engineName(prov));
+  if (!r.ok) throw uiErr('{0} 返回错误 {1}',engineName(prov),r.status);
   const j=await r.json();
   const chunks=(j&&j.segments&&j.segments.length)? j.segments.map(s=>({t:[s.start,s.end], x:s.text})) : null;
   return { text:((j&&j.text)||'').trim(), chunks };
@@ -2267,8 +2737,8 @@ function asrPieces(res, t0, t1){
 /* ---------- LLM-based MT (chat completions, glossary injected into prompt) ---------- */
 async function llmTranslate(text, srcCode, tgtCode, terms, context){
   const prov=MT_PROVIDERS[S.mtEngine], cfg=cfgFor(S.mtEngine,prov);
-  if (!cfg.key) throw new Error('no API key set for '+prov.name+' — paste it in the Engines section');
-  if (!cfg.base) throw new Error('no base URL set for the custom MT engine');
+  if (!cfg.key) throw uiErr('请先填写 {0} 的 API key',engineName(prov));
+  if (!cfg.base) throw uiErr('请先填写自定义接口的地址');
   const role={casi:'a simultaneous interpreter',caci:'a consecutive interpreter',cast:'an interpreter doing sight translation'}[S.task];
   let sys='You are a professional machine-translation engine assisting '+role+'. Translate the user\'s text from '+langBy(srcCode).name+' into '+langBy(tgtCode).name+'. Output ONLY the translation, with no explanations, notes or quotation marks.';
   if (terms && terms.length)
@@ -2279,12 +2749,12 @@ async function llmTranslate(text, srcCode, tgtCode, terms, context){
     r=await fetch(cfg.base+'/chat/completions',{method:'POST',
       headers:{'Content-Type':'application/json','Authorization':'Bearer '+cfg.key},
       body:JSON.stringify({model:cfg.model, temperature:0.2, messages:[{role:'system',content:sys},{role:'user',content:text}]})});
-  }catch(e){ throw new Error(prov.name+' could not be reached from the browser (network problem, or the provider blocks browser/CORS requests)'); }
-  if (r.status===401||r.status===403) throw new Error(prov.name+' rejected the API key (HTTP '+r.status+')');
-  if (!r.ok) throw new Error(prov.name+' returned HTTP '+r.status);
+  }catch(e){ throw uiErr('连不上 {0}，可能是网络问题，或服务商不允许网页直接访问',engineName(prov)); }
+  if (r.status===401||r.status===403) throw uiErr('{0} 不接受这个 API key',engineName(prov));
+  if (!r.ok) throw uiErr('{0} 返回错误 {1}',engineName(prov),r.status);
   const j=await r.json();
   const out=j&&j.choices&&j.choices[0]&&j.choices[0].message&&j.choices[0].message.content;
-  if (!out) throw new Error(prov.name+' returned an empty translation');
+  if (!out) throw uiErr('没有返回译文');
   return String(out).trim();
 }
 
@@ -2297,15 +2767,15 @@ async function mtTranslate(text, srcCode, tgtCode, terms, context){
   if (isLlmMT()) return llmTranslate(text, srcCode, tgtCode, terms, context);
   if (S.mtEngine==='google'){
     const r=await fetch('https://translate.googleapis.com/translate_a/single?client=gtx&sl='+s.g+'&tl='+t.g+'&dt=t&q='+encodeURIComponent(text));
-    if (!r.ok) throw new Error('translation service returned HTTP '+r.status);
+    if (!r.ok) throw uiErr('翻译服务返回错误 {0}',r.status);
     const j=await r.json();
     return (j[0]||[]).map(x=>x&&x[0]?x[0]:'').join('').trim();
   } else {
     const r=await fetch('https://api.mymemory.translated.net/get?q='+encodeURIComponent(text)+'&langpair='+encodeURIComponent(s.g+'|'+t.g));
-    if (!r.ok) throw new Error('translation service returned HTTP '+r.status);
+    if (!r.ok) throw uiErr('翻译服务返回错误 {0}',r.status);
     const j=await r.json();
     const tt=j&&j.responseData&&j.responseData.translatedText;
-    if (!tt) throw new Error('empty translation');
+    if (!tt) throw uiErr('没有返回译文');
     return String(tt).trim();
   }
 }
@@ -2358,7 +2828,7 @@ async function translateSeg(seg){
     seg.mtText=mt;
     if (seg.timeline==='live-session'){ seg.tMT=liveT(); renderSeg(seg,{revealNew:!seg.mtDraft,mtOnly:true}); }
   }catch(err){
-    showBanner('Translation problem','The MT engine could not be reached ('+friendly(err)+'). Check your internet connection or switch MT engine, then press Restart / Reprocess.','warn');
+    showBanner(()=>tr('翻译出错'),()=>tr('{0}。请检查网络，或换一个翻译引擎。',friendly(err)),'warn');
     if (seg.timeline==='live-session') renderSeg(seg);
   }
 }
@@ -2378,43 +2848,43 @@ async function initEngines(){
       catch(e){
         diag('Chrome built-in translator unavailable ('+friendly(e)+') — switching MT to Google Translate (free)','err');
         S.mtEngine='google'; E.mtEngine.value='google'; updateEngineKeyUI();
-        showBanner('MT switched to Google Translate','The on-device Chrome/Edge translator is not available in this browser ('+friendly(e)+'). It needs desktop Chrome 138+ or a recent Edge. Using the free Google endpoint instead.','warn');
+        showBanner(()=>tr('已改用 Google 翻译'),()=>tr('这个浏览器没有内置翻译，需要电脑版 Chrome 138 以上或较新的 Edge。'),'warn');
       }
     }
     // --- ASR ---
     if (S.task==='cast'){
       S.ready.asr=true;                 // sight translation has no speech input
     } else if (isSherpa()){
-      setStatus(E.initStatus,'Loading the in-browser speech model (first time downloads ~'+SHERPA_MODELS[S.asrEngine].mb+' MB, then cached)…','busy');
-      await sherpaInit(p=>setStatus(E.initStatus,'Downloading in-browser speech model: '+Math.round(p)+'%','busy'));
+      setStatus(E.initStatus,()=>tr('正在加载语音模型…'),'busy');
+      await sherpaInit(p=>setStatus(E.initStatus,()=>tr('正在加载语音模型 {0}%',Math.round(p)),'busy'));
       S.ready.asr=true;
-      setStatus(E.initStatus,'In-browser speech model ready — initializing MT…','busy');
+      setStatus(E.initStatus,()=>tr('正在准备翻译…'),'busy');
     } else if (S.asrEngine==='webspeech'){
       const ok=!!(window.SpeechRecognition||window.webkitSpeechRecognition);
-      if (!ok) throw new Error('This browser does not support the Web Speech API. Use Chrome or Edge, or switch the ASR engine to Whisper (in-browser).');
-      setStatus(E.initStatus,'Web Speech API available ✓ — initializing MT…','busy');
+      if (!ok) throw uiErr('这个浏览器不支持 Web Speech，请用 Chrome 或 Edge，或换一个识别引擎');
+      setStatus(E.initStatus,()=>tr('正在准备翻译…'),'busy');
       S.ready.asr=true;
     } else if (isCloudASR()){
       const prov=ASR_PROVIDERS[S.asrEngine], cfg=cfgFor(S.asrEngine,prov);
-      if (!cfg.key) throw new Error('Enter your '+prov.name+' API key in the Engines section first.');
-      if (!cfg.base) throw new Error('Enter the base URL for the custom ASR engine.');
-      setStatus(E.initStatus,'Checking '+prov.name+'…','busy');
+      if (!cfg.key) throw uiErr('请先填写 {0} 的 API key',engineName(prov));
+      if (!cfg.base) throw uiErr('请先填写自定义接口的地址');
+      setStatus(E.initStatus,()=>tr('正在连接 {0}…',engineName(prov)),'busy');
       try{
         const r=await fetch(cfg.base+'/models',{headers:{'Authorization':'Bearer '+cfg.key}});
-        if (r.status===401||r.status===403) throw new Error(prov.name+' rejected the API key (HTTP '+r.status+'). Check the key.');
+        if (r.status===401||r.status===403) throw Object.assign(uiErr('{0} 不接受这个 API key',engineName(prov)),{rejected:true});
         diag('Cloud ASR key check: HTTP '+r.status);
       }catch(e){
-        if (/rejected/.test(String(e.message))) throw e;
+        if (e.rejected) throw e;
         diag('Cloud ASR reachability check inconclusive ('+friendly(e)+') — will verify on first audio','err');
       }
       S.ready.asr=true;
     } else {
-      setStatus(E.initStatus,'Loading Whisper '+S.whisperModel+' (first time downloads the model)…','busy');
+      setStatus(E.initStatus,()=>tr('正在加载 Whisper…'),'busy');
       const dev=await whisperInit(p=>{
-        if (p.progress!=null) setStatus(E.initStatus,'Downloading Whisper '+S.whisperModel+': '+(p.file||'')+' '+Math.round(p.progress)+'%','busy');
+        if (p.progress!=null) setStatus(E.initStatus,()=>tr('正在加载 Whisper {0}%',Math.round(p.progress)),'busy');
       });
       S.ready.asr=true;
-      setStatus(E.initStatus,'Whisper ready ('+(dev.indexOf('webgpu')===0?'GPU accelerated':'CPU/WASM')+(dev.indexOf('-inline')>0?', in-page mode':'')+') — initializing MT…','busy');
+      setStatus(E.initStatus,()=>tr('正在准备翻译…'),'busy');
     }
     // --- MT ---
     const sample = S.srcLang==='zh' ? '你好，世界。' : 'Hello, world.';
@@ -2426,20 +2896,21 @@ async function initEngines(){
                  : S.asrEngine==='whisper' ? 'Whisper '+S.whisperModel+' (in-browser)'
                  : S.asrEngine==='webspeech' ? 'Web Speech API' : ASR_PROVIDERS[S.asrEngine].name;
     const mtName= MT_PROVIDERS[S.mtEngine].name;
-    setStatus(E.initStatus,'Engines ready ✓  ASR: '+asrName+' · MT: '+mtName,'ok');
+    setStatus(E.initStatus,'');
     logEvent('engines-initialized',{asr:asrName,mt:mtName});
     if (S.mode==='live' && S.asrEngine==='webspeech' && S.cap.kind!=='mic' && S.cap.active)
-      showBanner('Engine note','Web Speech listens to your default microphone only — it cannot hear tab/screen/system audio. For those sources, switch the ASR engine to Whisper (in-browser) or a cloud ASR engine and re-initialize.','warn');
+      showBanner(()=>tr('Web Speech 只能听麦克风'),()=>tr('它听不到电脑或标签页的声音。请换一个识别引擎，再重新加载。'),'warn');
   }catch(err){
     S.ready.asr=false; S.ready.mt=false;
     diag('Engine init FAILED: '+friendly(err),'err');
-    setStatus(E.initStatus,'Initialization failed: '+friendly(err),'err');
-    showBanner('Engines not ready', friendly(err)+' — Whisper needs an internet connection the first time (it downloads the model, then it is cached) and works best in Chrome or Edge. Check your connection and any firewall/ad-blocker, then press “Initialize engines” again.','warn');
+    E.advEngines.open=true;
+    setStatus(E.initStatus,()=>tr('加载失败：{0}',friendly(err)),'err');
+    showBanner(()=>tr('引擎没有加载成功'),()=>tr('{0}。请检查网络后重试。',friendly(err)),'warn');
   }
   S.initializing=false; refreshControls();
 }
 E.initEngines.onclick=initEngines;
-function invalidateEngines(){ S.ready.asr=false; S.ready.mt=false; setStatus(E.initStatus,'Engine selection changed — press “Initialize engines”.'); refreshControls(); }
+function invalidateEngines(){ S.ready.asr=false; S.ready.mt=false; setStatus(E.initStatus,''); refreshControls(); }
 E.asrEngine.onchange=e=>{ S.asrEngine=e.target.value; updateEngineKeyUI(); updateLangHints(); invalidateEngines(); refreshControls(); };
 E.whisperModel.onchange=e=>{ S.whisperModel=e.target.value; if(S.asrEngine==='whisper') invalidateEngines(); };
 E.mtEngine.onchange=e=>{ S.mtEngine=e.target.value; S.termMTCache={}; updateEngineKeyUI(); invalidateEngines(); };
@@ -2449,16 +2920,17 @@ E.mtEngine.onchange=e=>{ S.mtEngine=e.target.value; S.termMTCache={}; updateEngi
    ===================================================================== */
 function startLiveProcessing(){
   if (S.processing || S.mode!=='live') return;
-  if (!(S.ready.asr&&S.ready.mt)){ setStatus(E.procStatus,'Initialize the engines first.','err'); return; }
-  if (!S.cap.active){ setStatus(E.procStatus,'Start capture first.','err'); return; }
+  if (!(S.ready.asr&&S.ready.mt)){ setStatus(E.procStatus,()=>tr('请先在第 1 步加载引擎。'),'err'); return; }
+  if (!S.cap.active){ setStatus(E.procStatus,()=>tr('请先开始采集。'),'err'); return; }
   S.processing=true;
+  if (!S.segments.length) say(E.segEmpty,()=>tr('正在听，文字会出现在这里…'));
   liveSeg.reset(); sherpaReset();
   if (S.asrEngine==='webspeech'){
     if (S.cap.kind!=='mic')
-      showBanner('Heads-up','Web Speech transcribes the default microphone only. Your tab/screen audio will NOT be transcribed by it — switch ASR to Whisper (in-browser) to transcribe captured tab/system audio.','warn');
+      showBanner(()=>tr('Web Speech 只能听麦克风'),()=>tr('它听不到电脑或标签页的声音。请换一个识别引擎，再重新加载。'),'warn');
     startWebSpeech();
   }
-  setStatus(E.procStatus,'Processing live audio — ASR/MT appears with the real processing delay.','ok');
+  setStatus(E.procStatus,'');
   logEvent('processing-start',{engine:S.asrEngine});
   refreshChips(); refreshControls();
 }
@@ -2471,13 +2943,13 @@ function stopLiveProcessing(silent){
     if (seg && seg.status==='processing'){ if(seg.row) seg.row.remove(); S.segments=S.segments.filter(x=>x!==seg); }
   });
   wq.queue.length=0;
-  if (!silent) setStatus(E.procStatus,'Processing stopped.');
+  if (!silent) setStatus(E.procStatus,'');
   logEvent('processing-stop');
   refreshChips(); refreshControls();
 }
 function restartLiveProcessing(){
   stopLiveProcessing(true);
-  setTimeout(()=>{ startLiveProcessing(); setStatus(E.procStatus,'Live processing restarted.','ok'); logEvent('processing-restart'); },150);
+  setTimeout(()=>{ startLiveProcessing(); setStatus(E.procStatus,''); logEvent('processing-restart'); },150);
 }
 
 function stopEverything(){
@@ -2509,7 +2981,7 @@ function loadMediaFile(file){
   warnedUnprocessed=false;
   E.player.src=S.media.url;
   E.mediaTag.style.display='flex'; E.mediaTag.querySelector('.nm').textContent=file.name;
-  setStatus(E.mediaStatus,'Loading media…','busy');
+  setStatus(E.mediaStatus,()=>tr('正在打开…'),'busy');
   diag('Media selected: '+file.name+' ('+(Math.round(file.size/1048576*10)/10)+' MB, '+(isVideo?'video':'audio')+')');
   logEvent('media-load',{file:file.name, size:file.size});
 }
@@ -2517,16 +2989,14 @@ E.player.addEventListener('loadedmetadata',()=>{
   if (!S.media.file) return;
   S.media.loaded=true; S.media.duration=E.player.duration||0;
   diag('Media loaded: '+fmtT(S.media.duration));
-  setStatus(E.mediaStatus,'Media loaded ✓ '+fmtT(S.media.duration)+(caciMedia()
-    ? ' — initialize engines, then press “Start phase 1”: the file plays and the notes appear in sync.'
-    : ' — initialize engines, then press “Start ASR + MT processing”.'),'ok');
+  setStatus(E.mediaStatus,'');
   updateSourceArea(); refreshChips(); refreshControls();
 });
 E.player.addEventListener('error',()=>{
   if (!S.media.file || (S.mode!=='playback' && !caciMedia())) return;
   diag('Media element error — browser cannot play this format','err');
-  setStatus(E.mediaStatus,'This file cannot be played by the browser.','err');
-  showBanner('Unsupported media format','The browser could not open this file (common with AVI and MKV containers). Please convert it to MP4 (video) or MP3/WAV/M4A (audio) — free tools like HandBrake or VLC can do this — then upload again.');
+  setStatus(E.mediaStatus,()=>tr('浏览器打不开这个文件，请转成 MP4 或 MP3。'),'err');
+  showBanner(()=>tr('打不开这个文件'),()=>tr('浏览器不支持这种格式，AVI 和 MKV 常见这种情况。请先转成 MP4 或 MP3。'));
 });
 ['play','pause','ended'].forEach(ev=>E.player.addEventListener(ev,()=>{ refreshChips(); updatePlayBtn(); logEvent('media-'+ev,{at:round3(E.player.currentTime)}); }));
 E.player.addEventListener('ended',()=>{ if (caciMedia() && S.caci.phase===1 && S.processing) caciEnd(); });
@@ -2545,7 +3015,7 @@ function clearMediaInternal(){
 function clearMedia(){
   clearMediaInternal();
   clearOutput();
-  setStatus(E.mediaStatus,'Media cleared. Language, engine, terminology and display settings kept — upload a new file when ready.');
+  setStatus(E.mediaStatus,'');
   updateSourceArea(); refreshChips(); refreshControls();
   logEvent('media-clear');
 }
@@ -2584,7 +3054,7 @@ function segmentPCM(pcm){
 }
 
 /* ---------- processing pipeline ---------- */
-function prog(p,txt){ S.media.progressPct=p; E.procProgBar.style.width=clamp(p,0,100)+'%'; E.procProgTxt.textContent=txt; }
+function prog(p,txt){ S.media.progressPct=p; E.procProgBar.style.width=clamp(p,0,100)+'%'; say(E.procProgTxt,txt); }
 function abortMediaProcessing(){
   if (!S.media.processing) return;
   mediaAbort=true;
@@ -2594,37 +3064,37 @@ function abortMediaProcessing(){
 
 async function processMedia(){
   if (S.mode!=='playback' || !S.media.loaded || S.media.processing) return;
-  if (!(S.ready.asr&&S.ready.mt)){ setStatus(E.procStatus,'Initialize the engines first.','err'); return; }
+  if (!(S.ready.asr&&S.ready.mt)){ setStatus(E.procStatus,()=>tr('请先在第 1 步加载引擎。'),'err'); return; }
   const reprocess=S.media.processed;
   S.media.processing=true; S.media.processed=false; S.media.wasProcessed=reprocess; mediaAbort=false;
   warnedUnprocessed=true;   // no need for the "not processed" warning any more
   clearOutput();
-  E.segEmpty.innerHTML='Processing media — ASR/MT text appears here as each segment becomes ready.<br>You can press play now; the display follows the media timeline.';
+  say(E.segEmpty,()=>tr('正在处理，文字会出现在这里…'));
   E.procProgWrap.classList.add('on');
-  setStatus(E.procStatus,(reprocess?'Reprocessing':'Processing')+' media…','busy');
+  setStatus(E.procStatus,'');
   refreshChips(); refreshControls();
   logEvent(reprocess?'media-reprocess-start':'media-process-start');
   try{
     let pcm=S.media.pcm;
     if (!pcm){
-      prog(2,'Decoding audio track…');
+      prog(2,()=>tr('正在读取声音…'));
       const ab=await S.media.file.arrayBuffer();
       const oc=new OfflineAudioContext(1,SR16,SR16);
       let buf;
       try{ buf=await oc.decodeAudioData(ab); }
-      catch(e){ throw new Error('The browser could not decode the audio in this file (common with AVI/MKV). Convert it to MP4, MP3 or WAV and upload again.'); }
+      catch(e){ throw uiErr('浏览器读不出这个文件的声音，请转成 MP4 或 MP3'); }
       pcm=mixToMono16k(buf);
       if (S.media.duration<=1800) S.media.pcm=pcm;   // cache up to 30 min
       buildWavePeaks(pcm);
       diag('Audio decoded: '+fmtT(pcm.length/SR16)+' of usable audio');
     }
-    prog(5,'Detecting speech segments…');
+    prog(5,()=>tr('正在查找讲话的部分…'));
     const chunks=segmentPCM(pcm);
     diag('Speech detection: '+chunks.length+' segments found');
-    if (!chunks.length) throw new Error('No speech-like audio was found in this file. Try a different file or check that it has an audible speech track.');
+    if (!chunks.length) throw uiErr('没有找到讲话的声音');
     for (let i=0;i<chunks.length;i++){
       if (mediaAbort) throw {aborted:true};
-      prog(5+(i/chunks.length)*93,'Transcribing segment '+(i+1)+' / '+chunks.length+' …');
+      prog(5+(i/chunks.length)*93,()=>tr('正在识别 {0} / {1}',i+1,chunks.length));
       let res={text:'',chunks:null};
       try{ res=await asrTranscribe(pcm.slice(chunks[i].s,chunks[i].e)); }
       catch(e){ diag('ASR failed on segment '+(i+1)+': '+friendly(e),'err'); }
@@ -2637,7 +3107,7 @@ async function processMedia(){
       for (const p of pieces){
         if (mediaAbort) throw {aborted:true};
         const seg=newSegment({timeline:'media', status:'final', srcText:p.text, tStart:p.t0, tEnd:p.t1});
-        prog(5+((i+0.5+0.5*(done++/pieces.length))/chunks.length)*93,'Translating segment '+(i+1)+' / '+chunks.length+' …');
+        prog(5+((i+0.5+0.5*(done++/pieces.length))/chunks.length)*93,()=>tr('正在翻译 {0} / {1}',i+1,chunks.length));
         try{
           seg.mtText=await translateText(p.text);
         }catch(e){ seg.mtText=''; diag('MT failed on a sentence of segment '+(i+1)+': '+friendly(e),'err'); }
@@ -2650,15 +3120,15 @@ async function processMedia(){
         seg._dispState='hidden'; seg._chipsAdded=false;
       }
     }
-    if (!S.segments.length) throw new Error('Nothing could be transcribed from this file. Try a clearer recording or a larger Whisper model.');
+    if (!S.segments.length) throw uiErr('没有识别出文字，请换更清晰的录音或另一个识别引擎');
     S.media.processed=true;
     diag('Processing complete: '+S.segments.length+' segment rows ready');
-    prog(100,'Done — '+S.segments.length+' segments.');
-    setStatus(E.procStatus,'Processing complete ✓ '+S.segments.length+' segments. Press play — the display follows the media timeline'+(S.media.delay>0?' with a +'+S.media.delay.toFixed(1)+' s simulated delay.':'.'),'ok');
+    prog(100,'');
+    setStatus(E.procStatus,()=>tr('处理完成，按播放即可。'),'ok');
     logEvent('media-processed',{segments:S.segments.length});
   }catch(err){
-    if (err && err.aborted){ diag('Processing stopped by user'); setStatus(E.procStatus,'Processing stopped. Press “Start ASR + MT processing” to run it again.'); prog(0,''); }
-    else { diag('Processing FAILED: '+friendly(err),'err'); setStatus(E.procStatus,'Processing failed.','err'); showBanner('Could not process this file', friendly(err)); prog(0,''); }
+    if (err && err.aborted){ diag('Processing stopped by user'); setStatus(E.procStatus,''); prog(0,''); }
+    else { diag('Processing FAILED: '+friendly(err),'err'); setStatus(E.procStatus,()=>tr('处理失败，请重试。'),'err'); showBanner(()=>tr('这个文件没有处理成功'),()=>friendly(err)); prog(0,''); }
   }
   S.media.processing=false;
   setTimeout(()=>E.procProgWrap.classList.remove('on'),1500);
@@ -2743,23 +3213,23 @@ function drawWave(){
   const g=c.getContext('2d');
   if (c.width!==c.clientWidth){ c.width=c.clientWidth; c.height=c.clientHeight; }
   g.clearRect(0,0,c.width,c.height);
-  const mid=c.height/2;
+  const mid=c.height/2, cPlayed=cssVar('--accent'), cWave=cssVar('--wave');
   if (S.media.peaks){
     const pk=S.media.peaks, n=pk.length;
     for (let x=0;x<c.width;x++){
       const v=pk[Math.floor(x/c.width*n)]||0, h=Math.max(1,v*c.height*0.92);
       const played = S.media.duration && (x/c.width)<=(E.player.currentTime/S.media.duration);
-      g.fillStyle= played?'#4da3ff':'#2c3a58';
+      g.fillStyle= played?cPlayed:cWave;
       g.fillRect(x,mid-h/2,1,h);
     }
   } else {
-    g.fillStyle='#2c3a58'; g.fillRect(0,mid-1,c.width,2);
-    g.fillStyle='#5c6a85'; g.font='11px sans-serif';
-    g.fillText('Waveform appears after processing.',10,mid-8);
+    g.fillStyle=cWave; g.fillRect(0,mid-1,c.width,2);
+    g.fillStyle=cssVar('--faint'); g.font='11px sans-serif';
+    g.fillText(tr('处理后显示波形'),10,mid-8);
   }
   if (S.media.duration){
     const x=(E.player.currentTime/S.media.duration)*c.width;
-    g.fillStyle='#ffb454'; g.fillRect(x-1,0,2,c.height);
+    g.fillStyle=cssVar('--warn'); g.fillRect(x-1,0,2,c.height);
   }
 }
 E.waveCanvas.onclick=e=>{
@@ -2770,10 +3240,10 @@ E.waveCanvas.onclick=e=>{
 
 /* ---------- playback transport ---------- */
 const playPauseBtn=document.createElement('button');
-playPauseBtn.id='playPauseBtn'; playPauseBtn.textContent='▶ Play';
+playPauseBtn.id='playPauseBtn'; playPauseBtn.textContent='▶ '+tr('播放');
 E.mediaCtl.insertBefore(playPauseBtn,E.replayBtn);
 playPauseBtn.onclick=()=>{ if (E.player.paused) E.player.play(); else E.player.pause(); };
-function updatePlayBtn(){ playPauseBtn.textContent=E.player.paused?'▶ Play':'⏸ Pause'; }
+function updatePlayBtn(){ playPauseBtn.textContent=E.player.paused?'▶ '+tr('播放'):'⏸ '+tr('暂停'); }
 E.replayBtn.onclick=()=>{ E.player.currentTime=0; E.player.play(); logEvent('media-replay'); };
 
 /* ---------- subtitle delay (playback only) ---------- */
@@ -2786,45 +3256,75 @@ E.delaySlider.oninput=e=>{
 
 /* ---------- processing button dispatch (both modes) ---------- */
 E.startProc.onclick=()=>{ S.mode==='live' ? startLiveProcessing() : processMedia(); };
-E.stopProc.onclick=()=>{ S.mode==='live' ? stopLiveProcessing(false) : (abortMediaProcessing(), setStatus(E.procStatus,'Stopping…','busy')); };
+E.stopProc.onclick=()=>{ S.mode==='live' ? stopLiveProcessing(false) : (abortMediaProcessing(), setStatus(E.procStatus,()=>tr('正在停止…'),'busy')); };
 E.restartProc.onclick=()=>{ S.mode==='live' ? restartLiveProcessing() : processMedia(); };
 
 /* =====================================================================
    HELP / CAPTURE GUIDE
    ===================================================================== */
-const HELP_CAPTURE=
-'<h3>Capturing live audio</h3>'+
-'<table><tr><th>What you want to interpret</th><th>How to capture it</th></tr>'+
-'<tr><td>Your own voice / a speaker in the room</td><td>Choose <b>Microphone</b> and start capture.</td></tr>'+
-'<tr><td>An external device (mixer, USB interface, conference receiver)</td><td>Plug it in, press <b>Refresh devices</b>, and pick it from the list.</td></tr>'+
-'<tr><td>Audio playing in another browser tab (YouTube, Zoom web, streams)</td><td>Choose <b>Browser tab / screen capture</b>, pick the tab in the dialog and tick <b>“Also share tab audio”</b>.</td></tr>'+
-'<tr><td>Anything playing on this computer (any app: media player, Zoom, Teams…)</td><td>Choose <b>Computer audio</b>. In the share dialog pick <b>“Entire screen”</b> and tick <b>“Also share system audio”</b>. Works on <b>Windows and ChromeOS</b>. On <b>macOS</b>, Chrome cannot capture system audio (an OS restriction, not a bug of this tool): use tab capture for browser sound, or install the free <b>BlackHole</b> virtual audio device (VB-CABLE on Windows also works), route the app’s output to it, and select it here as a microphone input.</td></tr></table>'+
-'<p style="margin-top:8px">The level meter and “Input detected” dot show whether audio is actually arriving. For tab/screen capture, a badge on the preview confirms whether audio is being captured.</p>'+
-'<h3>Important engine note</h3>'+
-'<p><b>Web Speech API</b> always listens to the <i>default microphone</i> — it cannot hear tab/screen/system audio. To transcribe captured tab or routed system audio, use the <b>Whisper (in-browser)</b> ASR engine.</p>';
-const HELP_FULL=
-'<h3>Two operating modes</h3>'+
-'<p><b>Live mode</b> processes a continuous real-time audio stream; ASR/MT appears with the system’s <i>actual</i> processing delay (no artificial delay control). <b>Playback mode</b> processes an uploaded audio/video file; ASR/MT display is synchronized to the media timeline, and you can add a <b>fixed subtitle delay</b> (e.g. 2 s shifts every caption 2 s later — it never accumulates) to simulate live ASR/MT latency while practising.</p>'+
-'<h3>Typical workflow</h3>'+
-'<ul><li>Pick source language (what is spoken) and target language (your support text).</li>'+
-'<li><b>Live:</b> choose an input source → Initialize engines → Start capture → Start processing → speak/stream.</li>'+
-'<li><b>Playback:</b> upload a file → Initialize engines → Start processing → play, seek, replay; adjust subtitle delay as needed. You can press play while processing is still running — text appears as each segment becomes ready, already synchronized to the timeline. In-browser transcription takes a while (often comparable to the media length on CPU; much faster with GPU or the “tiny” model).</li>'+
-'<li>Optionally load a terminology list at any point (applies to newly processed output; use Restart/Reprocess for existing output).</li></ul>'+
-HELP_CAPTURE+
-'<h3>Engines</h3>'+
-'<p><b>Free ASR:</b> Whisper (in-browser) runs locally — the first initialization downloads the model (tiny ≈ 50 MB, base ≈ 80 MB, small ≈ 250 MB), then it is cached; it works for every input source and for files. Web Speech API (Chrome/Edge) is fast and light but microphone-only. <b>API-key ASR:</b> OpenAI Whisper API (platform.openai.com), Groq Whisper (console.groq.com — free tier, very fast), SiliconFlow SenseVoice (siliconflow.cn — strong Chinese), or any custom OpenAI-compatible transcription endpoint. These work for all input sources and files, with no model download.</p>'+
-'<p><b>Free MT:</b> Google Translate endpoint and MyMemory (no key at all). <b>腾讯混元 Lite</b> is a free Hunyuan model: usage costs nothing, but Tencent still requires an API key — create one for free at console.cloud.tencent.com/hunyuan (API Key 管理 → 创建), paste it once and it is remembered by this browser. <b>API-key MT (LLM-based):</b> 腾讯混元 Hunyuan (console.cloud.tencent.com/hunyuan), DeepSeek (platform.deepseek.com), 通义千问 Qwen (bailian.console.aliyun.com), 智谱 GLM (bigmodel.cn), OpenAI GPT, or any custom OpenAI-compatible endpoint. With LLM engines your terminology list is injected into the translation prompt as mandatory term translations — stronger glossary enforcement than post-editing. API keys are stored only in this browser and sent only to the chosen provider; if a provider blocks browser (CORS) requests, initialization will say so — DeepSeek, OpenAI and Groq are the most reliable from a browser.</p>'+
-'<h3>Terminology file format</h3>'+
-'<p>TXT: one pair per line — <code>source term[Tab or comma]target term</code>. XLS/XLSX: column A = source term, column B = target term. Longer terms take priority over shorter overlapping ones; matched terms are highlighted as one block, and the glossary translation is preferred in MT output where possible.</p>'+
-'<h3>Display</h3>'+
-'<p>ASR is always the left panel, MT the right; matching pairs stay horizontally aligned and keep their size in every display mode (ASR only, MT only, numbers only, terminology only, numbers + terminology). In playback mode each row is one sentence, timed with Whisper’s own timestamps: <b>By word</b> (default) streams the text while the sentence is being spoken — closest to real live ASR; <b>Full sentence</b> shows each sentence the moment it is finished, like a finalized ASR result; MT follows just after. The incremental display setting changes only how text appears, not the logged timestamps. Pause auto-scroll simply by scrolling up; press “Resume auto-scroll” to follow again. Press <span class="kbd">Esc</span> to leave fullscreen.</p>'+
-'<h3>Exported logs</h3>'+
-'<p>JSON/CSV exports include languages, engines, input source, operating mode, terminology status, per-segment timestamps (live-session time in live mode, media time in playback mode), partial vs. finalized ASR, MT text, detected numbers/terms, latency (display time − segment end), and whether a simulated subtitle delay was applied.</p>';
+const HELP_CAPTURE={
+zh:`<h3>怎样采集声音</h3>
+<table><tr><th>要听什么</th><th>怎么选</th></tr>
+<tr><td>现场讲话</td><td>选<b>麦克风</b>。</td></tr>
+<tr><td>外接设备，例如调音台、声卡、会议接收机</td><td>接好后点<b>↻</b>，再从列表里选这个设备。</td></tr>
+<tr><td>网页里播放的声音</td><td>选<b>浏览器标签页</b>，在弹窗里选那个标签页，并打开<b>“同时分享标签页音频”</b>。</td></tr>
+<tr><td>电脑上任何程序的声音</td><td>选<b>电脑声音</b>，在弹窗里选<b>“整个屏幕”</b>，并打开<b>“同时分享系统音频”</b>。只支持 Windows 和 ChromeOS。</td></tr></table>
+<p>macOS 的 Chrome 不能采集电脑声音。请用浏览器标签页，或安装免费的 BlackHole 虚拟声卡，再把它当作设备来选。</p>
+<p>Web Speech 引擎只能听麦克风，其他引擎都可以听上面所有来源。</p>`,
+en:`<h3>How to capture sound</h3>
+<table><tr><th>What you want to hear</th><th>What to choose</th></tr>
+<tr><td>A speaker in the room</td><td>Choose <b>Microphone</b>.</td></tr>
+<tr><td>An external device, such as a mixer, audio interface or conference receiver</td><td>Plug it in, press <b>↻</b>, then pick it from the list.</td></tr>
+<tr><td>Sound playing on a web page</td><td>Choose <b>Browser tab</b>, pick that tab in the dialog and turn on <b>“Also share tab audio”</b>.</td></tr>
+<tr><td>Sound from any program on this computer</td><td>Choose <b>Computer audio</b>, pick <b>“Entire screen”</b> in the dialog and turn on <b>“Also share system audio”</b>. Windows and ChromeOS only.</td></tr></table>
+<p>Chrome on macOS cannot capture computer audio. Use a browser tab, or install the free BlackHole virtual audio device and choose it as a device.</p>
+<p>The Web Speech engine hears only the microphone. All other engines work with every source above.</p>`};
+const HELP_FULL={
+zh:`<h3>怎么用</h3>
+<p>左侧的步骤按操作顺序编号，蓝框是现在要做的一步。顶部可以切换界面语言和浅色、深色；“引导”可以打开或关闭提示气泡。</p>
+<ul><li><b>交传：</b>加载引擎，开始采集或选择文件，开始第一阶段（边听边看笔记），讲完后得到第二阶段的定稿。</li>
+<li><b>视译：</b>加载引擎，粘贴原文或识别图片，逐句翻译。</li>
+<li><b>同传：</b>加载引擎，开始采集或选择文件，开始识别与翻译。处理文件时可以边处理边播放。</li></ul>
+@@CAPTURE@@
+<h3>引擎</h3>
+<p><b>免费引擎：</b>Zipformer、Paraformer 和 Whisper 在你的浏览器里运行，第一次使用要下载模型，声音不会离开电脑。Web Speech 由浏览器厂商提供，需要联网。Chrome / Edge 内置翻译在本机运行；Google 翻译和 MyMemory 会把文字发给对应的服务。</p>
+<p><b>需要 API key 的引擎：</b>声音、图片或文字会发给你选的服务商。key 只保存在本浏览器。大模型翻译会按你的术语表来译。</p>
+<h3>术语表</h3>
+<p>TXT 每行一对，用 Tab 或逗号隔开；XLS 或 XLSX 用前两列。两个方向都会匹配，较长的术语优先。新载入的术语只影响之后的译文。</p>
+<h3>显示</h3>
+<p>向上滚动会暂停自动滚动，点“回到最新”继续。字幕延迟只用于同传的文件，可以模拟同传时的滞后。</p>
+<h3>导出</h3>
+<p>CSV 是逐句的原文和译文；JSON 还包括引擎、时间和操作记录。导出文件里的字段名始终是英文。</p>`,
+en:`<h3>How it works</h3>
+<p>The steps on the left are numbered in the order you do them; the blue frame marks the step to do now. The top bar switches the interface language and the light or dark theme. “Guide” turns the hint bubbles on or off.</p>
+<ul><li><b>Consecutive:</b> load the engines, start capture or choose a file, start phase 1 (listen and read the live notes), then get the final version in phase 2.</li>
+<li><b>Sight:</b> load the engine, paste the text or read it from an image, then translate sentence by sentence.</li>
+<li><b>Simultaneous:</b> load the engines, start capture or choose a file, then start. You can play a file while it is still being processed.</li></ul>
+@@CAPTURE@@
+<h3>Engines</h3>
+<p><b>Free engines:</b> Zipformer, Paraformer and Whisper run in your browser. The model is downloaded on first use and the audio stays on your computer. Web Speech is provided by the browser vendor and needs a connection. The Chrome / Edge built-in translator runs on your computer; Google Translate and MyMemory send the text to those services.</p>
+<p><b>Engines with an API key:</b> audio, images or text are sent to the provider you choose. Keys are stored only in this browser. Large-language-model engines follow your term list when translating.</p>
+<h3>Term list</h3>
+<p>TXT: one pair per line, separated by a tab or comma. XLS or XLSX: the first two columns. Terms match in both directions and longer terms win. A newly loaded list affects only later translations.</p>
+<h3>Display</h3>
+<p>Scrolling up pauses auto-scroll; press “Back to latest” to continue. Caption delay is for files in simultaneous mode and imitates the lag of live interpreting.</p>
+<h3>Export</h3>
+<p>CSV holds the source and translation sentence by sentence. JSON adds engines, timings and an action log. Field names in exported files are always in English.</p>`};
+const HELP_CAPTURE_IN=h=>h.replace('@@CAPTURE@@',HELP_CAPTURE[UI]);
 function openModal(title,html){ E.modalTitle.textContent=title; E.modalBody.innerHTML=html; E.modalBack.classList.add('on'); }
 E.modalClose.onclick=()=>E.modalBack.classList.remove('on');
 E.modalBack.onclick=e=>{ if(e.target===E.modalBack) E.modalBack.classList.remove('on'); };
-E.helpBtn.onclick=()=>openModal('Help & documentation',HELP_FULL);
-E.captureGuideBtn.onclick=()=>openModal('Live capture guide',HELP_CAPTURE);
+$('#diagBtn').onclick=()=>{ const d=$('#grpDiag'); d.hidden=!d.hidden; if (!d.hidden){ E.diagLog.scrollTop=E.diagLog.scrollHeight; E.copyDiag.scrollIntoView({block:'nearest'}); } };
+E.helpBtn.onclick=()=>openModal(tr('帮助'),HELP_CAPTURE_IN(HELP_FULL[UI]));
+// The share dialog needs one tick that is easy to miss, so that advice appears with the choice that needs it.
+function updateSourceNeed(){
+  const v=E.liveSource.value;
+  E.sourceNeed.innerHTML = (v==='sysaudio' ? tr('在弹窗里选“整个屏幕”，并打开“同时分享系统音频”。') : v==='display' ? tr('在弹窗里选标签页，并打开“同时分享标签页音频”。') : '')+
+    (v==='sysaudio'||v==='display' ? ' <button class="linkBtn" id="captureGuideBtn" style="padding:0">'+tr('详细说明')+'</button>' : '');
+  const b=E.sourceNeed.querySelector('button'); if (b) b.onclick=()=>openModal(tr('怎样采集声音'),HELP_CAPTURE[UI]);
+  E.sourceNeed.hidden = !E.sourceNeed.innerHTML || S.cap.active;
+}
+E.liveSource.addEventListener('change',updateSourceNeed);
 document.addEventListener('keydown',e=>{ if(e.key==='Escape') E.modalBack.classList.remove('on'); });
 
 /* =====================================================================
@@ -2833,19 +3333,17 @@ document.addEventListener('keydown',e=>{ if(e.key==='Escape') E.modalBack.classL
    CASI: ASR + MT · CACI: phase-1 ASR (live notes) + phase-2 ASR (final) + MT · CAST: OCR + MT.
    Each mode remembers its own engine choice and keeps its own output while another mode is shown.
    ===================================================================== */
-const TASK_INFO={
-  casi:{badge:null, explain:'CASI — computer-assisted simultaneous interpreting. Lowest latency: text and translation appear while the speaker talks.'},
-  caci:{badge:'CI 交传', explain:'CACI — computer-assisted consecutive interpreting. Phase 1: listen while a live transcript serves as notes. Phase 2: the whole passage is recognized and translated again for the best quality; time does not matter.'},
-  cast:{badge:'ST 视译', explain:'CAST — computer-assisted sight translation. Paste text, or load a photo/scan (OCR turns it into text); the source is shown sentence by sentence with an MT reference. No speech recognition.'}
-};
+const TASK_INFO=['交传：先听一段并看实时笔记，讲完后把整段重新识别、翻译一遍，质量优先。',
+  '视译：粘贴文字或放一张图片，逐句对照原文和参考译文，不用语音识别。',
+  '同传：讲者一边说，文字和译文一边出，延迟最低。'];
 function updateBadge(){
-  const b=TASK_INFO[S.task].badge;
-  if (b){ E.modeBadge.className=S.task; E.modeBadge.textContent= S.task==='caci' ? b+(S.caci.src==='media'?' · Playback':' · Live') : b; }
-  else { E.modeBadge.className=S.mode; E.modeBadge.textContent= S.mode==='live'?'SI 同传 · Live':'SI 同传 · Playback'; }
+  const file = S.task==='caci' ? S.caci.src==='media' : S.mode==='playback';
+  E.modeBadge.className = S.task==='casi' ? S.mode : S.task;
+  E.modeBadge.textContent = tr({caci:'交传',cast:'视译',casi:'同传'}[S.task])+(S.task==='cast' ? '' : ' · '+(file?tr('文件'):tr('实时')));
 }
 function setTask(task){
   if (task===S.task) return;
-  if (S.caci.running || S.cast.busy){ showBanner('Please wait','Processing is still running in the current mode. Stop it or wait for it to finish before switching modes.','warn'); return; }
+  if (S.caci.running || S.cast.busy){ showBanner(()=>tr('请稍等'),()=>tr('当前模式还在处理，完成后再切换。'),'warn'); return; }
   stopEverything();
   if (S.caci.phase===1) S.caci.phase=S.caci.chunks.length?2:0;
   // keep this mode's output and engine choice
@@ -2864,49 +3362,37 @@ function setTask(task){
   }
   if (task==='cast') S.ready.asr=S.ready.mt;                    // no ASR needed
   else if (prev==='cast' && !(SH.rec || wq.ready || S.asrEngine==='webspeech' || isCloudASR())) S.ready.asr=false;
-  if (!(S.ready.asr&&S.ready.mt)) setStatus(E.initStatus,'Press “Initialize engines” for this mode.');
+  if (!(S.ready.asr&&S.ready.mt)) setStatus(E.initStatus,'');
   // restore this mode's output
   const st=S.stash[task];
   S.segments=st?st.segments:[]; S.chipSeen=st?st.chipSeen:new Set();
   if (st && st.rows.length){ st.rows.forEach(r=>E.segScroll.appendChild(r)); E.segEmpty.style.display='none'; E.supportChips.innerHTML=st.chips; }
-  else { E.segEmpty.style.display=''; E.segEmpty.innerHTML=emptyText(); E.supportChips.innerHTML='<span class="empty">Detected numbers and terminology matches will appear here.</span>'; }
+  else { E.segEmpty.style.display=''; say(E.segEmpty,emptyText); E.supportChips.innerHTML='<span class="empty"></span>'; }
   applyTaskLayout();
   logEvent('interpreting-mode',{mode:task.toUpperCase()});
 }
 function emptyText(){
-  if (S.task==='cast') return 'No output yet.<br>Paste the source text (or load an image and run OCR) in the sidebar, then press “Translate sentence by sentence”.';
-  if (S.task==='caci') return caciMedia()
-    ? 'No output yet.<br>Upload a video/audio file, initialize the engines, then press “Start phase 1”. The file plays and the notes appear in sync; phase 2 runs when it ends.'
-    : 'No output yet.<br>Initialize the engines, choose a source, then press “Start phase 1”. When the speaker finishes, press “End source → phase 2”.';
-  return 'No output yet.<br>Initialize the engines, then start capture (live) or upload &amp; process a file (playback).';
+  return S.task==='cast' ? tr('原文和参考译文会逐句显示在这里') : tr('原文和译文会显示在这里');
 }
 function applyTaskLayout(){
   const t=S.task, live=S.mode==='live';
   E.taskCasiBtn.classList.toggle('active',t==='casi');
   E.taskCaciBtn.classList.toggle('active',t==='caci');
   E.taskCastBtn.classList.toggle('active',t==='cast');
-  E.taskExplain.textContent=TASK_INFO[t].explain;
+  E.taskExplain.innerHTML=TASK_INFO.map(x=>tr(x)).join('<br>');
   E.liveModeWrap.style.display = t!=='cast'?'':'none';
   const pb = t==='caci' ? S.caci.src==='media' : !live;
   E.modeLiveBtn.classList.toggle('active',!pb); E.modePlaybackBtn.classList.toggle('active',pb);
-  if (t==='caci') E.modeExplain.textContent = pb
-    ? 'Playback: upload a video/audio file. “Start phase 1” plays it here and the notes appear in sync while it plays. When it ends (or you press “End source”), phase 2 runs on the part you played.'
-    : 'Live: capture a microphone, tab/screen audio or computer audio. Notes appear while the speaker talks.';
-  else if (t==='casi') E.modeExplain.textContent = live
-    ? 'Live mode processes a real-time audio stream (microphone, input device, tab/screen audio) with the system’s actual ASR/MT delay.'
-    : 'Playback mode processes an uploaded audio/video file. ASR/MT display is synchronized to the media timeline, with an optional fixed subtitle delay to simulate live latency.';
   E.asrBlock.style.display = t==='cast'?'none':'';
   E.caciAsrRow.style.display = t==='caci'?'':'none';
   E.ocrRow.style.display = t==='cast'?'':'none';
-  E.asrLabel.textContent = t==='caci' ? 'Phase 1 ASR — live notes while listening' : 'ASR engine (speech recognition)';
-  E.mtLabel.textContent = t==='caci' ? 'MT engine (used in both phases)' : t==='cast' ? 'MT engine (translation reference)' : 'MT engine (machine translation)';
+  E.asrLabel.textContent = t==='caci' ? tr('第一阶段识别') : tr('语音识别');
   E.grpLive.style.display = ((t==='caci' && !pb) || (t==='casi' && live))?'':'none';
   E.grpMedia.style.display = (t!=='cast' && pb)?'':'none';
-  if (t!=='cast' && pb) E.grpMedia.open=true;
   E.grpProc.style.display = t==='casi'?'':'none';
-  E.grpCaci.style.display = t==='caci'?'':'none';
-  E.grpCast.style.display = t==='cast'?'':'none';
-  $('#srcLangLabel').parentNode.firstChild.textContent = t==='cast' ? 'Text · ' : 'ASR · ';
+  E.grpSource.style.display = t!=='cast'?'':'none';
+  E.grpCaci.style.display = E.grpCaci2.style.display = t==='caci'?'':'none';
+  E.grpCast.style.display = E.grpCast2.style.display = t==='cast'?'':'none';
   E.segScroll.classList.toggle('caci-final', t==='caci' && S.caci.view==='final');
   E.segScroll.classList.toggle('caci-notes', t==='caci' && S.caci.view==='notes');
   updateBadge(); updateEngineKeyUI(); updateLangHints(); updateSourceArea(); refreshChips(); refreshControls();
@@ -2918,12 +3404,12 @@ E.taskCastBtn.onclick=()=>setTask('cast');
 function refreshTaskControls(){
   const C=S.caci, ready=S.ready.asr&&S.ready.mt;
   E.caciStart.disabled = S.processing || C.running || S.initializing || (caciMedia() && !S.media.loaded);
-  E.caciStart.title = !ready?'Initialize engines first': (caciMedia() && !S.media.loaded)?'Upload a media file first':'';
+  E.caciStart.title = !ready?tr('请先加载引擎'): (caciMedia() && !S.media.loaded)?tr('请先选择文件'):'';
   E.caciEnd.disabled = !(S.processing && C.phase===1);
   E.caciRerun.disabled = C.running || C.phase===1 || !C.samples;
   E.caciNew.disabled = C.running || (!C.samples && !S.segments.length);
   E.caciView.disabled = !S.segments.some(s=>s.phase===2);
-  E.caciView.textContent = C.view==='notes' ? 'Show phase-2 final result' : 'Show phase-1 notes';
+  E.caciView.textContent = C.view==='notes' ? tr('看第二阶段定稿') : tr('看第一阶段笔记');
   E.castOcrBtn.disabled = S.cast.busy || !S.cast.img;
   E.castGo.disabled = S.cast.busy || S.initializing;
   E.castCamBtn.disabled = S.cast.busy;
@@ -2944,20 +3430,24 @@ function caciAsrName(){
        : e==='same' ? 'Phase-1 transcript kept (no re-recognition)'
        : ASR_PROVIDERS[e].name;
 }
-function bindKeyRow(row,nameEl,keyEl,modelEl,baseEl,getId,catalog){
+function bindKeyRow(row,keyEl,modelEl,baseEl,getId,catalog){
   const sync=()=>{
     const id=getId(), prov=catalog[id];
     const show=!!(prov && prov.base!==undefined);
     row.style.display=show?'':'none';
-    if (show){ const c=cfgFor(id,prov); nameEl.textContent=prov.name; keyEl.value=c.key; modelEl.value=c.model; baseEl.value=c.base; }
+    if (show){ const c=cfgFor(id,prov); keyEl.value=c.key; modelEl.value=c.model; baseEl.value=c.base; }
   };
   [keyEl,modelEl,baseEl].forEach(el=>el.oninput=()=>{ KEYS[getId()]={key:keyEl.value.trim(), model:modelEl.value.trim(), base:baseEl.value.trim()}; saveKeys(); });
   return sync;
 }
-const syncCaciKeys=bindKeyRow(E.caciKeyRow,E.caciKeyName,E.caciKey,E.caciModel,E.caciBase,()=>S.caciAsr,ASR_PROVIDERS);
-const syncOcrKeys=bindKeyRow(E.ocrKeyRow,E.ocrKeyName,E.ocrKey,E.ocrModel,E.ocrBase,()=>S.ocrEngine,OCR_PROVIDERS);
+const syncCaciKeys=bindKeyRow(E.caciKeyRow,E.caciKey,E.caciModel,E.caciBase,()=>S.caciAsr,ASR_PROVIDERS);
+const syncOcrKeys=bindKeyRow(E.ocrKeyRow,E.ocrKey,E.ocrModel,E.ocrBase,()=>S.ocrEngine,OCR_PROVIDERS);
 const _updateEngineKeyUI=updateEngineKeyUI;
-updateEngineKeyUI=function(){ _updateEngineKeyUI(); syncCaciKeys(); syncOcrKeys(); };
+updateEngineKeyUI=function(){
+  _updateEngineKeyUI(); syncCaciKeys(); syncOcrKeys();
+  // Known providers have working defaults; only a custom endpoint needs its model and address filled in.
+  [['asrConn',S.asrEngine],['caciConn',S.caciAsr],['ocrConn',S.ocrEngine],['mtConn',S.mtEngine]].forEach(([id,e])=>{ document.getElementById(id).open=/^custom/.test(e); });
+};
 E.caciAsrEngine.onchange=e=>{ S.caciAsr=e.target.value; updateEngineKeyUI(); updateLangHints(); refreshControls(); };
 E.ocrEngine.onchange=e=>{ S.ocrEngine=e.target.value; updateEngineKeyUI(); };
 
@@ -2985,10 +3475,10 @@ function caciSetView(v){
 async function caciStart(){
   const C=S.caci;
   if (S.processing || C.running) return;
-  if (caciMedia() && !S.media.loaded){ setStatus(E.caciStatus,'Upload a video or audio file first (Media file section).','err'); return; }
-  if (!(S.ready.asr&&S.ready.mt) && caciMedia()){ setStatus(E.caciStatus,'Press “Initialize engines” first.','err'); refreshControls(); return; }
+  if (caciMedia() && !S.media.loaded){ setStatus(E.caciStatus,()=>tr('请先在第 2 步选择文件。'),'err'); return; }
+  if (!(S.ready.asr&&S.ready.mt) && caciMedia()){ setStatus(E.caciStatus,()=>tr('请先在第 1 步加载引擎。'),'err'); refreshControls(); return; }
   if (!S.cap.active){ await startCapture(); if (!S.cap.active) return; }
-  if (!(S.ready.asr&&S.ready.mt)){ setStatus(E.caciStatus,'Capture is on. Press “Initialize engines”, then “Start phase 1” again.','err'); refreshControls(); return; }
+  if (!(S.ready.asr&&S.ready.mt)){ setStatus(E.caciStatus,()=>tr('请先在第 1 步加载引擎，然后再点开始。'),'err'); refreshControls(); return; }
   // a new passage starts with an empty output
   if (C.samples || S.segments.length) caciReset(true);
   C.phase=1; C.chunks=[]; C.samples=0;
@@ -2996,9 +3486,7 @@ async function caciStart(){
   startLiveProcessing();
   if (!S.processing){ C.phase=0; return; }
   C.startT=liveT();
-  setStatus(E.caciStatus, caciMedia()
-    ? 'Phase 1: the file is playing and notes appear in sync. Pause it with the player if needed. Phase 2 starts when it ends, or press “End source → phase 2” at any point.'
-    : 'Phase 1: listening and taking notes… press “End source → phase 2” when the speaker stops.','busy');
+  setStatus(E.caciStatus,'');
   logEvent('caci-phase1-start');
   refreshChips(); refreshControls();
 }
@@ -3007,6 +3495,7 @@ async function caciEnd(){
   if (C.phase!==1) return;
   stopLiveProcessing(true);
   if (S.cap.kind==='media'){ try{ E.player.pause(); }catch(e){} stopCapture(); }
+  setStatus(E.caciStatus,'');
   C.phase=2;
   logEvent('caci-phase1-end',{recordedSeconds:round3(C.samples/SR16)});
   await caciPhase2();
@@ -3014,19 +3503,19 @@ async function caciEnd(){
 async function caciEnsureAsr(eng){
   if (eng==='same') return;
   if (eng==='sherpa-offline'){
-    if (!SH.rec) throw new Error('“Same in-browser model” needs one of the in-browser streaming engines as the phase-1 ASR. Pick another phase-2 engine, or switch phase 1 and initialize.');
+    if (!SH.rec) throw uiErr('“整句重识别”需要第一阶段使用 Zipformer 或 Paraformer，请换一个引擎');
     return;
   }
   if (eng==='whisper'){
     if (!wq.ready){
-      setStatus(E.caciStatus,'Loading Whisper '+S.whisperModel+' for phase 2 (first time downloads the model)…','busy');
-      await whisperInit(p=>{ if (p.progress!=null) setStatus(E.caciStatus,'Downloading Whisper '+S.whisperModel+': '+Math.round(p.progress)+'%','busy'); });
+      setStatus(E.caciStatus2,()=>tr('正在加载 Whisper…'),'busy');
+      await whisperInit(p=>{ if (p.progress!=null) setStatus(E.caciStatus2,()=>tr('正在加载 Whisper {0}%',Math.round(p.progress)),'busy'); });
     }
     return;
   }
   const prov=ASR_PROVIDERS[eng], cfg=cfgFor(eng,prov);
-  if (!cfg.key) throw new Error('Enter your '+prov.name+' API key under the phase-2 ASR engine first.');
-  if (!cfg.base) throw new Error('Enter the base URL for the custom phase-2 ASR engine.');
+  if (!cfg.key) throw uiErr('请先填写 {0} 的 API key',engineName(prov));
+  if (!cfg.base) throw uiErr('请先填写自定义接口的地址');
 }
 // Join neighbouring speech chunks into longer pieces (more context for cloud ASR).
 function mergeChunks(chunks, maxS){
@@ -3041,8 +3530,8 @@ function mergeChunks(chunks, maxS){
 async function caciPhase2(){
   const C=S.caci;
   if (C.running) return;
-  if (C.samples < SR16*0.5){ setStatus(E.caciStatus,'No source audio was recorded in phase 1.','err'); return; }
-  if (!S.ready.mt){ setStatus(E.caciStatus,'Initialize the engines first.','err'); return; }
+  if (C.samples < SR16*0.5){ setStatus(E.caciStatus2,()=>tr('第一阶段没有录到声音。'),'err'); return; }
+  if (!S.ready.mt){ setStatus(E.caciStatus2,()=>tr('请先在第 1 步加载引擎。'),'err'); return; }
   const eng=S.caciAsr;
   C.running=true; C.abort=false;
   for (const s of S.segments.filter(x=>x.phase===2)) if (s.row) s.row.remove();
@@ -3060,24 +3549,24 @@ async function caciPhase2(){
       const pcm=caciPCM();
       let chunks=segmentPCM(pcm);
       if (ASR_PROVIDERS[eng]) chunks=mergeChunks(chunks,60);
-      if (!chunks.length) throw new Error('No speech was found in the recorded audio.');
+      if (!chunks.length) throw uiErr('没有找到讲话的声音');
       // recorded audio starts when phase 1 started; place rows on the same clock as the notes
       const base=C.startT||0;
       for (let i=0;i<chunks.length;i++){
         if (C.abort) throw {aborted:true};
-        setStatus(E.caciStatus,'Phase 2: recognizing part '+(i+1)+' / '+chunks.length+'…','busy');
+        setStatus(E.caciStatus2,()=>tr('正在识别 {0} / {1}',i+1,chunks.length),'busy');
         let res={text:'',chunks:null};
         try{ res=await asrTranscribe(pcm.slice(chunks[i].s,chunks[i].e), eng); }
         catch(e){ diag('Phase-2 ASR failed on part '+(i+1)+': '+friendly(e),'err'); if (ASR_PROVIDERS[eng] && i===0) throw e; }
         pieces.push(...asrPieces(res, base+chunks[i].t0, base+chunks[i].t1));
       }
     }
-    if (!pieces.length) throw new Error('Phase 2 produced no text.');
+    if (!pieces.length) throw uiErr('没有识别出文字');
     E.segEmpty.style.display='none';
     let context='';
     for (let i=0;i<pieces.length;i++){
       if (C.abort) throw {aborted:true};
-      setStatus(E.caciStatus,'Phase 2: translating sentence '+(i+1)+' / '+pieces.length+'…','busy');
+      setStatus(E.caciStatus2,()=>tr('正在翻译 {0} / {1}',i+1,pieces.length),'busy');
       const p=pieces[i];
       const seg=newSegment({phase:2, status:'final', srcText:p.text, tStart:p.t0, tEnd:p.t1, tFinal:liveT()});
       try{ seg.mtText=await translateText(p.text, context); seg.tMT=liveT(); }
@@ -3086,12 +3575,12 @@ async function caciPhase2(){
       renderSeg(seg);
     }
     const secs=(performance.now()-t0)/1000;
-    setStatus(E.caciStatus,'Phase 2 done ✓ '+pieces.length+' sentences in '+secs.toFixed(1)+' s. Use the button above to compare with your phase-1 notes.','ok');
+    setStatus(E.caciStatus2,'');
     logEvent('caci-phase2-done',{sentences:pieces.length, seconds:round3(secs)});
     if (S.display.autoscroll) E.segScroll.scrollTop=0;
   }catch(err){
-    if (err && err.aborted) setStatus(E.caciStatus,'Phase 2 stopped.');
-    else { setStatus(E.caciStatus,'Phase 2 failed: '+friendly(err),'err'); showBanner('Phase 2 problem', friendly(err),'warn'); caciSetView('notes'); }
+    if (err && err.aborted) setStatus(E.caciStatus2,'');
+    else { setStatus(E.caciStatus2,()=>tr('没有完成：{0}',friendly(err)),'err'); showBanner(()=>tr('第二阶段没有完成'),()=>friendly(err),'warn'); caciSetView('notes'); }
   }
   C.running=false;
   refreshChips(); refreshControls();
@@ -3100,9 +3589,10 @@ function caciReset(silent){
   const C=S.caci;
   if (S.processing && C.phase===1) stopLiveProcessing(true);
   C.abort=true; C.phase=0; C.chunks=[]; C.samples=0; C.view='final';
-  clearOutput(); E.segEmpty.innerHTML=emptyText();
+  clearOutput(); say(E.segEmpty,emptyText);
+  setStatus(E.caciStatus2,'');
   caciSetView('final');
-  if (!silent){ setStatus(E.caciStatus, caciMedia() ? 'Ready for a new passage. Press “Start phase 1” to play on from the current position.' : 'Ready for a new passage. Capture is still on; press “Start phase 1”.'); logEvent('caci-new-passage'); }
+  if (!silent){ setStatus(E.caciStatus,''); logEvent('caci-new-passage'); }
 }
 E.caciStart.onclick=caciStart;
 E.caciEnd.onclick=caciEnd;
@@ -3126,7 +3616,7 @@ async function loadTesseract(){
       if (window.Tesseract){ tessLib=window.Tesseract; return tessLib; }
     }catch(e){ last=friendly(e); }
   }
-  throw new Error('Could not load the OCR library ('+last+')');
+  throw uiErr('图片识别组件下载失败，请检查网络');
 }
 // Tesseract puts spaces between Chinese characters and breaks every printed line; undo both.
 function tidyOCR(text){
@@ -3155,7 +3645,7 @@ function imageToDataURL(file, maxSide){
       c.getContext('2d').drawImage(img,0,0,c.width,c.height);
       res(c.toDataURL('image/jpeg',0.9));
     };
-    img.onerror=()=>rej(new Error('the browser could not open this image'));
+    img.onerror=()=>rej(uiErr('打不开这张图片'));
     img.src=S.cast.imgUrl;
   });
 }
@@ -3164,10 +3654,10 @@ async function ocrTesseract(file){
   const langs= (S.srcLang==='zh'||S.tgtLang==='zh') ? 'chi_sim+eng' : 'eng';
   if (!tessWorker || tessLangs!==langs){
     if (tessWorker){ try{ await tessWorker.terminate(); }catch(e){} }
-    setStatus(E.castStatus,'Loading OCR ('+langs.replace('+',' + ')+'; first time downloads the language data)…','busy');
+    setStatus(E.castStatus1,()=>tr('正在加载图片识别…'),'busy');
     tessWorker=await T.createWorker(langs, 1, { logger:m=>{
-      if (m && m.status==='recognizing text') setStatus(E.castStatus,'Reading text from the image: '+Math.round((m.progress||0)*100)+'%','busy');
-      else if (m && /loading/.test(m.status||'')) setStatus(E.castStatus,'OCR: '+m.status+(m.progress?' '+Math.round(m.progress*100)+'%':''),'busy');
+      if (m && m.status==='recognizing text') setStatus(E.castStatus1,()=>tr('正在识别文字 {0}%',Math.round((m.progress||0)*100)),'busy');
+      else if (m && /loading/.test(m.status||'')) setStatus(E.castStatus1,()=>tr('正在加载图片识别…'),'busy');
     }});
     tessLangs=langs;
   }
@@ -3176,9 +3666,9 @@ async function ocrTesseract(file){
 }
 async function ocrVision(file){
   const prov=OCR_PROVIDERS[S.ocrEngine], cfg=cfgFor(S.ocrEngine,prov);
-  if (!cfg.key) throw new Error('no API key set for '+prov.name+' — paste it under the OCR engine');
-  if (!cfg.base) throw new Error('no base URL set for the custom OCR engine');
-  setStatus(E.castStatus,'Sending the image to '+prov.name+'…','busy');
+  if (!cfg.key) throw uiErr('请先填写 {0} 的 API key',engineName(prov));
+  if (!cfg.base) throw uiErr('请先填写自定义接口的地址');
+  setStatus(E.castStatus1,()=>tr('正在识别文字…'),'busy');
   const url=await imageToDataURL(file, 2000);
   let r;
   try{
@@ -3187,12 +3677,12 @@ async function ocrVision(file){
       body:JSON.stringify({model:cfg.model, temperature:0, messages:[{role:'user',content:[
         {type:'image_url', image_url:{url}},
         {type:'text', text:'Transcribe all of the text in this image exactly as written, in reading order. Keep paragraph breaks as blank lines and join lines that belong to the same paragraph. Output only the text, with no comments.'}]}]})});
-  }catch(e){ throw new Error(prov.name+' could not be reached from the browser (network problem, or the provider blocks browser/CORS requests)'); }
-  if (r.status===401||r.status===403) throw new Error(prov.name+' rejected the API key (HTTP '+r.status+')');
-  if (!r.ok) throw new Error(prov.name+' returned HTTP '+r.status);
+  }catch(e){ throw uiErr('连不上 {0}，可能是网络问题，或服务商不允许网页直接访问',engineName(prov)); }
+  if (r.status===401||r.status===403) throw uiErr('{0} 不接受这个 API key',engineName(prov));
+  if (!r.ok) throw uiErr('{0} 返回错误 {1}',engineName(prov),r.status);
   const j=await r.json();
   const out=j&&j.choices&&j.choices[0]&&j.choices[0].message&&j.choices[0].message.content;
-  if (!out) throw new Error(prov.name+' returned no text');
+  if (!out) throw uiErr('图片里没有找到文字');
   return String(Array.isArray(out)?out.map(x=>x.text||'').join(''):out).replace(/^```[a-z]*\n?|```$/g,'').trim();
 }
 async function castOCR(){
@@ -3202,14 +3692,14 @@ async function castOCR(){
   const t0=performance.now();
   try{
     const text = S.ocrEngine==='tesseract' ? await ocrTesseract(C.img) : await ocrVision(C.img);
-    if (!text) throw new Error('no text was found in the image');
+    if (!text) throw uiErr('图片里没有找到文字');
     E.castText.value=text;
     const secs=(performance.now()-t0)/1000;
-    setStatus(E.castStatus,'OCR done ✓ '+text.length+' characters in '+secs.toFixed(1)+' s. Check the text, then press “Translate”.','ok');
+    setStatus(E.castStatus1,'');
     logEvent('cast-ocr',{engine:OCR_PROVIDERS[S.ocrEngine].name, chars:text.length, seconds:round3(secs)});
   }catch(e){
-    setStatus(E.castStatus,'OCR failed: '+friendly(e),'err');
-    showBanner('OCR problem', friendly(e)+'. For photos, try better light and a straight angle, or switch the OCR engine.','warn');
+    setStatus(E.castStatus1,()=>tr('识别失败：{0}',friendly(e)),'err');
+    showBanner(()=>tr('图片识别没有成功'),()=>tr('{0}。可以换一张更清晰、更正的图片，或换一个识别引擎。',friendly(e)),'warn');
   }
   C.busy=false; refreshChips(); refreshControls();
 }
@@ -3233,7 +3723,7 @@ async function castTranslate(){
   const C=S.cast;
   if (C.busy) return;
   const text=E.castText.value.trim();
-  if (!text){ setStatus(E.castStatus,'Paste some text first, or load an image and run OCR.','err'); return; }
+  if (!text){ setStatus(E.castStatus,()=>tr('请先在第 2 步放入原文。'),'err'); return; }
   if (!S.ready.mt){ await initEngines(); if (!S.ready.mt) return; }
   C.busy=true; refreshChips(); refreshControls();
   clearOutput(); E.segEmpty.style.display='none';
@@ -3244,7 +3734,7 @@ async function castTranslate(){
   logEvent('cast-translate-start',{sentences:segs.length, chars:text.length, mt:MT_PROVIDERS[S.mtEngine].name});
   let context='', failed=0;
   for (let i=0;i<segs.length;i++){
-    setStatus(E.castStatus,'Translating sentence '+(i+1)+' / '+segs.length+'…','busy');
+    setStatus(E.castStatus,()=>tr('正在翻译 {0} / {1}',i+1,segs.length),'busy');
     const seg=segs[i];
     try{ seg.mtText=await translateText(seg.srcText, context); }
     catch(e){ failed++; seg.mtText=''; diag('CAST MT failed: '+friendly(e),'err'); }
@@ -3255,17 +3745,17 @@ async function castTranslate(){
     E.segScroll.scrollTop=keep;               // keep the reader's place; don't jump to the newest row
   }
   const secs=(performance.now()-t0)/1000;
-  setStatus(E.castStatus, failed ? 'Done with '+failed+' failed sentence(s) — check the MT engine.' : 'Done ✓ '+segs.length+' sentences in '+secs.toFixed(1)+' s.', failed?'err':'ok');
+  setStatus(E.castStatus, failed ? ()=>tr('{0} 句没有翻译成功，请检查翻译引擎。',failed) : '', failed?'err':'ok');
   logEvent('cast-translate-done',{sentences:segs.length, failed, seconds:round3(secs)});
   C.busy=false; refreshChips(); refreshControls();
 }
 function castSetImage(file){
-  if (!file || !/^image\//.test(file.type||'')){ setStatus(E.castStatus,'That file is not an image. Use JPG, PNG, WebP or a screenshot.','err'); return; }
+  if (!file || !/^image\//.test(file.type||'')){ setStatus(E.castStatus1,()=>tr('这不是图片，请用 JPG、PNG 或截图。'),'err'); return; }
   const C=S.cast;
   if (C.imgUrl) URL.revokeObjectURL(C.imgUrl);
   C.img=file; C.imgUrl=URL.createObjectURL(file);
-  E.castImgTag.style.display='flex'; E.castImgTag.querySelector('.nm').textContent=file.name||'pasted image';
-  setStatus(E.castStatus,'Image loaded. Press “Run OCR → text”.','ok');
+  E.castImgTag.style.display='flex'; E.castImgTag.querySelector('.nm').textContent=file.name==='pasted-image.png'?tr('粘贴的图片'):file.name;
+  setStatus(E.castStatus1,'');
   logEvent('cast-image',{name:file.name||'pasted image', size:file.size});
   updateSourceArea(); refreshChips(); refreshControls();
 }
@@ -3293,8 +3783,188 @@ document.addEventListener('paste',e=>{
 E.castClearImg.onclick=castClearImage;
 E.castOcrBtn.onclick=castOCR;
 E.castGo.onclick=castTranslate;
-E.castClear.onclick=()=>{ castClearImage(); E.castText.value=''; clearOutput(); E.segEmpty.innerHTML=emptyText(); setStatus(E.castStatus,'Cleared. Paste text or load an image.'); logEvent('cast-clear'); };
+E.castClear.onclick=()=>{ castClearImage(); E.castText.value=''; clearOutput(); say(E.segEmpty,emptyText); setStatus(E.castStatus,''); setStatus(E.castStatus1,''); logEvent('cast-clear'); };
 E.castImg.onclick=()=>E.sourceArea.classList.toggle('cast-big');
+
+/* =====================================================================
+   STEPS, FLOATING GUIDE, TIPS, THEME
+   One description of each mode's steps drives the numbered headers, the
+   automatic folding and the floating guide, so they can never disagree.
+   ===================================================================== */
+const PREFS={ get:k=>{ try{ return localStorage.getItem(k); }catch(e){ return null; } }, set:(k,v)=>{ try{ localStorage.setItem(k,v); }catch(e){} } };
+const G={ on:PREFS.get('cai_guide')!=='off', key:'', hidden:false, timer:null, target:null, stepId:null };
+
+// Each step: el (panel), done, busy, state (header text), target + title + text (guide)
+function stepList(){
+  const ready=S.ready.asr&&S.ready.mt, C=S.caci, live=S.mode==='live' && !caciMedia();
+  const prep={ el:E.grpEngines, done:ready, busy:S.initializing, state: S.initializing?tr('加载中…'):ready?tr('已就绪'):'',
+    target:E.initEngines, title:tr('确认语言，然后加载引擎'),
+    text: S.task==='cast' ? tr('默认引擎免费，不需要 key。')
+      : tr('默认引擎免费，不需要 key。第一次要下载约 200 MB，以后直接用缓存。') };
+  if (S.initializing){ prep.title=tr('正在加载引擎'); prep.text=tr('加载期间可以先准备第 2 步。'); }
+  if (S.task==='cast'){
+    const hasText=!!E.castText.value.trim(), needOcr=!!S.cast.img && !hasText;
+    prep.optional=hasText || !!S.cast.img;                 // “Translate” loads the MT engine itself
+    return [ prep,
+      { el:E.grpCast, keep:true, done:hasText, busy:S.cast.busy && !hasText, state:S.cast.busy && !hasText?tr('识别中…'):hasText?tr('已有原文'):'', target:needOcr?E.castOcrBtn:E.castText,
+        title:needOcr?tr('识别图片里的文字'):tr('放入原文'), text:needOcr?tr('结果会填进文本框，可以先改正再翻译。'):tr('粘贴文字；纸质材料可以用图片。') },
+      { el:E.grpCast2, keep:true, done:hasText && !S.cast.busy && S.segments.length>0, busy:S.cast.busy && hasText, state:S.cast.busy && hasText?tr('翻译中…'):S.segments.length?tr('已完成'):'', target:E.castGo,
+        title:tr('逐句翻译'), text:tr('翻译前可以先检查一下原文。') } ];
+  }
+  const source = live
+    ? { el:E.grpSource, keep:true, done:S.cap.active, state:S.cap.paused?tr('已暂停'):S.cap.active?tr('采集中'):'', target:S.cap.active?E.resumeCap:E.startCap,
+        title:tr('选择声音来源，开始采集'), text:tr('现场讲话选麦克风；电脑里正在播放的，选电脑声音或标签页。已有文件就切换到“文件”。') }
+    : { el:E.grpSource, done:S.media.loaded, state:S.media.loaded?tr('文件已载入'):'', target:E.dropZone,
+        title:tr('选择视频或音频文件'), text:tr('文件会在本页播放。') };
+  if (S.task==='caci'){
+    const p1=C.phase===1 && S.processing, ph2=S.segments.some(x=>x.phase===2);
+    return [ prep, source,
+      { el:E.grpCaci, done:C.phase===2, busy:p1, live:p1, state:p1?tr('进行中'):C.phase===2?tr('已结束'):'', target:p1?E.caciEnd:E.caciStart,
+        title:p1?(live?tr('讲者讲完后点这里'):tr('播完会自动进入第二阶段')):tr('开始第一阶段'),
+        text:p1?(live?tr('整段会重新识别和翻译一遍，质量更好。'):tr('想提前结束，也可以点这里。'))
+               :(live?tr('右侧会出现实时文字，当作笔记。'):tr('文件开始播放，右侧同步出现文字，当作笔记。')) },
+      { el:E.grpCaci2, keep:true, done:C.phase===2 && !C.running && ph2, busy:C.running, state:C.running?tr('处理中…'):C.phase===2 && ph2?tr('已完成'):'', target:C.running?null:E.caciRerun,
+        title:tr('第二阶段还没有结果'), text:tr('看一下上面的提示，处理后点“重做”，或点“下一段”重新开始。') } ];
+  }
+  const run = S.mode==='live' ? S.processing : S.media.processing, fin=S.mode==='playback' && S.media.processed;
+  return [ prep, source,
+    { el:E.grpProc, keep:true, done:fin, busy:run, live:run, state:run?tr('进行中'):fin?tr('已完成'):'', target:run?(S.mode==='live'?E.stopProc:null):E.startProc,
+      title:run?tr('结束时点停止'):tr('开始识别与翻译'), text:run?tr('文字和译文会实时出现在右侧。'):S.mode==='live'?tr('讲者一边说，右侧一边出现原文和译文。'):tr('处理后按播放，文字会跟着进度出现。') } ];
+}
+const stepDone=new Map();             // panel -> last known "done", to fold only at the moment it changes
+let stepCtx='', stepAt=null;
+function refreshSteps(){
+  const steps=stepList();
+  const cur=steps.find(s=>!s.done && !s.optional) || null;
+  const ctx=S.task+'|'+S.mode+'|'+S.caci.src;
+  const switched=ctx!==stepCtx; stepCtx=ctx;
+  for (const s of steps){
+    const isNow=s===cur;
+    s.el.classList.toggle('now',isNow); s.el.classList.toggle('done',!!s.done);
+    if (isNow) s.el.setAttribute('aria-current','step'); else s.el.removeAttribute('aria-current');
+    s.el.querySelector('.num').textContent= s.done?'✓':String(steps.indexOf(s)+1);
+    s.el.querySelector('.state').textContent= s.state || (isNow?tr('现在做这步'):'');
+    // Only the step to do now is unfolded, so the whole sequence fits on one screen. Folding happens
+    // when a step changes, never in between, so what the user opens or closes by hand stays that way.
+    // Finished steps fold too, except those marked keep: their buttons or text are still in use.
+    if (switched) s.el.open = isNow || (!!s.done && !!s.keep);
+    else if (!!stepDone.get(s.el)!==!!s.done && !(s.keep && s.done)) s.el.open=!s.done && isNow;
+    stepDone.set(s.el,!!s.done);
+  }
+  const at=cur?cur.el:steps[steps.length-1].el;
+  if (at!==stepAt){ stepAt=at; at.open=true; at.scrollIntoView({block:'nearest'}); }
+  updateGuide(steps,cur);
+}
+function updateGuide(steps,cur){
+  E.guideBtn.setAttribute('aria-pressed',String(G.on));
+  const key=cur ? S.task+S.mode+S.caci.src+steps.indexOf(cur)+(cur.busy?'busy':'')+(cur.target?cur.target.id:'') : '';
+  if (G.target) G.target.classList.remove('guideTarget');
+  G.target = G.on && cur ? cur.target : null;
+  if (G.target && !cur.busy || G.target && cur.live) G.target.classList.add('guideTarget');
+  if (key!==G.key){
+    G.key=key; G.hidden=false; clearTimeout(G.timer);
+    if (G.target){
+      // While text is streaming the bubble must not stay on top of it.
+      if (cur.live) G.timer=setTimeout(()=>{ G.hidden=true; placeGuide(); },7000);
+    }
+  }
+  if (G.target){
+    E.guide.querySelector('.gStep').textContent=tr('第 {0} 步，共 {1} 步',steps.indexOf(cur)+1,steps.length);
+    E.guide.querySelector('.gTitle').textContent=cur.title;
+    E.guide.querySelector('.gText').textContent=cur.text;
+  }
+  placeGuide();
+}
+function placeGuide(){
+  const g=E.guide, t=G.target;
+  const show=t && !G.hidden && !E.app.classList.contains('side-collapsed') && !document.fullscreenElement && !E.modalBack.classList.contains('on');
+  g.classList.toggle('on',!!show);
+  if (!show) return;
+  let r=t.getBoundingClientRect();
+  if (!r.height) r=t.closest('details.step').querySelector('summary').getBoundingClientRect();   // panel folded by hand
+  const sb=E.sidebar.getBoundingClientRect(), w=g.offsetWidth, h=g.offsetHeight;
+  if (r.bottom<0 || r.top>innerHeight){ g.classList.remove('on'); return; }                       // scrolled out of sight
+  const beside=sb.right+12+w<=innerWidth;
+  g.classList.toggle('below',!beside);
+  if (beside){
+    const mid=r.top+Math.min(r.height/2,30), top=clamp(mid-26,8,Math.max(8,innerHeight-h-8));
+    g.style.left=(sb.right+12)+'px'; g.style.top=top+'px';
+    g.style.setProperty('--arrow',clamp(mid-top-6,8,h-20)+'px');
+  } else {
+    g.style.left=Math.max(8,Math.min(r.left,innerWidth-w-8))+'px'; g.style.top=(r.bottom+12)+'px';
+  }
+}
+function setGuide(on){
+  G.on=on; G.key=''; PREFS.set('cai_guide',on?'on':'off');
+  logEvent('guide',{on}); refreshSteps();
+}
+E.guideBtn.onclick=()=>setGuide(!G.on || (G.hidden && !!G.target));   // also brings back a bubble that was put away
+E.guideClose.onclick=()=>{ G.hidden=true; placeGuide(); };
+E.guideOff.onclick=()=>setGuide(false);
+E.sidebar.addEventListener('scroll',placeGuide,{passive:true});
+addEventListener('resize',placeGuide);
+document.addEventListener('fullscreenchange',placeGuide);
+new MutationObserver(placeGuide).observe(E.modalBack,{attributes:true,attributeFilter:['class']});
+new MutationObserver(placeGuide).observe(E.app,{attributes:true,attributeFilter:['class']});
+const guideRO=new ResizeObserver(placeGuide); $$('#sidebar details.group').forEach(d=>guideRO.observe(d));
+$$('#sidebar details').forEach(d=>d.addEventListener('toggle',placeGuide));
+E.castText.addEventListener('input',refreshSteps);
+
+/* Hover tips: long explanations stay out of the panel until asked for (hover, keyboard focus or tap). */
+let tipFor=null;
+function showTip(b){
+  const src=document.getElementById(b.dataset.tip); if (!src) return;
+  tipFor=b; E.tipBox.innerHTML=src.innerHTML; E.tipBox.classList.add('on');
+  const r=b.getBoundingClientRect(), w=E.tipBox.offsetWidth, h=E.tipBox.offsetHeight;
+  E.tipBox.style.left=clamp(r.right+8,8,Math.max(8,innerWidth-w-8))+'px';
+  E.tipBox.style.top=(r.right+8+w>innerWidth ? Math.min(r.bottom+8,innerHeight-h-8) : clamp(r.top-8,8,Math.max(8,innerHeight-h-8)))+'px';
+}
+function hideTip(){ tipFor=null; E.tipBox.classList.remove('on'); }
+$$('.tip').forEach(b=>{
+  b.setAttribute('aria-describedby','tipBox');
+  b.addEventListener('mouseenter',()=>showTip(b)); b.addEventListener('mouseleave',hideTip);
+  b.addEventListener('focus',()=>showTip(b)); b.addEventListener('blur',hideTip);
+  b.addEventListener('click',e=>{ e.preventDefault(); showTip(b); });
+});
+E.sidebar.addEventListener('scroll',hideTip,{passive:true});
+document.addEventListener('keydown',e=>{ if (e.key==='Escape') hideTip(); });
+
+function applyTheme(t){
+  if (t==='dark') document.documentElement.dataset.theme='dark'; else delete document.documentElement.dataset.theme;
+  E.themeBtn.textContent= t==='dark'?tr('浅色'):tr('深色');
+}
+E.themeBtn.onclick=()=>{ const t=document.documentElement.dataset.theme==='dark'?'light':'dark'; PREFS.set('cai_theme',t); applyTheme(t); logEvent('theme',{value:t}); };
+applyTheme(document.documentElement.dataset.theme);
+
+/* Interface language: fixed texts in the page are found once, by their Chinese wording, and swapped in place. */
+const STATIC=[];
+(function collect(){
+  const skip='#segScroll,#supportChips,#diagLog,#guide .gStep,#guide .gTitle,#guide .gText,#uiLang button';
+  const w=document.createTreeWalker(E.app.parentNode,NodeFilter.SHOW_ELEMENT|NodeFilter.SHOW_TEXT);
+  for (let n=w.currentNode;n;n=w.nextNode()){
+    const el=n.nodeType===3?n.parentElement:n;
+    if (/^(SCRIPT|STYLE)$/.test(el.tagName) || el.closest(skip)) continue;
+    if (n.nodeType===3){ const t=n.data.trim(); if (EN[t]!=null) STATIC.push(()=>{ n.data=n.data.replace(n._t||t,()=>n._t=tr(t)); }); }
+    else for (const a of ['title','placeholder','aria-label','label','alt']){
+      const t=n.getAttribute(a); if (t && EN[t]!=null) STATIC.push(()=>n.setAttribute(a,tr(t)));
+    }
+  }
+})();
+function applyUI(){
+  document.documentElement.lang = UI==='zh' ? 'zh-CN' : 'en';
+  document.title = tr('CAI Workspace 计算机辅助口译');
+  STATIC.forEach(f=>f());
+  $$('#uiLang button').forEach(b=>{ const on=b.dataset.ui===UI; b.classList.toggle('active',on); b.setAttribute('aria-pressed',String(on)); });
+  E.srcLang.value && [E.srcLang,E.tgtLang].forEach(sel=>{ for (const o of sel.options) o.textContent=langName(o.value); });
+  updateLangLabels(); renderSources(); fsLabels(); updatePlayBtn();
+  applyTheme(document.documentElement.dataset.theme);
+  updateBadge(); updateLangHints(); E.taskExplain.innerHTML=TASK_INFO.map(x=>tr(x)).join('<br>');
+  E.asrLabel.textContent = S.task==='caci' ? tr('第一阶段识别') : tr('语音识别');
+  if (S.cap.active && S.cap.kind!=='display') updateSourceArea();
+  SAID.forEach((f,el)=>{ el.textContent=f(); });
+  hideTip(); refreshChips(); refreshControls();
+}
+$$('#uiLang button').forEach(b=>b.onclick=()=>{ if (b.dataset.ui===UI) return; UI=b.dataset.ui; PREFS.set('cai_lang',UI); applyUI(); logEvent('interface-language',{value:UI}); });
 
 /* =====================================================================
    MAIN LOOP + BOOT
@@ -3303,9 +3973,7 @@ let warnedUnprocessed=false;
 function maybeWarnUnprocessed(){
   if (warnedUnprocessed || E.player.paused || S.media.processed || S.media.processing) return;
   warnedUnprocessed=true;
-  showBanner('No ASR/MT yet — the file has not been processed',
-    (S.ready.asr&&S.ready.mt ? '' : 'Press “Initialize engines” in the sidebar, then ')+
-    'press “Start ASR + MT processing”. Text appears segment by segment while processing runs, synchronized to the video/audio timeline — you can keep playing meanwhile.','warn');
+  showBanner(()=>tr('还没有文字'),()=>tr('这个文件还没有处理。请按左侧步骤开始识别与翻译，处理时可以继续播放。'),'warn');
 }
 let lastBeat=0, syncErrLogged=false;
 function mainLoop(){
@@ -3340,10 +4008,9 @@ function mainLoop(){
   E.grpMedia.style.display='none';
   filterEnginesByLang();
   applyTaskLayout();
-  E.segEmpty.innerHTML=emptyText();
-  refreshChips(); refreshControls();
-  setStatus(E.sessionStatus,'Session started '+S.sessionStart.toLocaleTimeString());
-  if (!navigator.mediaDevices) showBanner('Limited environment','This browser cannot capture audio (no secure context?). Playback mode still works. For live capture, open the file in Chrome or Edge.','warn');
+  say(E.segEmpty,emptyText);
+  applyUI();
+  if (!navigator.mediaDevices) showBanner(()=>tr('不能采集声音'),()=>tr('这个浏览器或地址不允许采集声音，但仍可以处理文件。请用 Chrome 或 Edge 打开。'),'warn');
   mainLoop();
 })();
 </script>
