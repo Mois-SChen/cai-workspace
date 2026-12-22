@@ -19,3 +19,4 @@ One page, one engine catalog; each mode shows only the engines that apply and re
 - The left panel lists the steps of the current mode in the order they are done (1 → 3 or 4). The step to do now is outlined and unfolded; finished steps get a check mark. Optional tools (terminology, display, export, diagnostics) sit below the steps.
 - A floating guide points at the next button. It overlays the page, takes no layout space, puts itself away while text is streaming, and can be turned off with the “引导” button. Longer explanations are in the “?” tips.
 - Light theme by default, dark theme with one click. Both choices are remembered in the browser (`cai_guide`, `cai_theme`).
+- What is on the surface: the next action, progress, and problems. Explanations are in "?" tips, buttons appear only when they can be used, and finished or idle states are not spelled out.
